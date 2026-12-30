@@ -96,4 +96,9 @@ export const insideOval = (x, y, rx, ry, art) => inside(ovalPath(x, y, rx, ry), 
 
 // The eyes close for a moment, and steam goes up. Both stand still for people who asked for less movement.
 const MOVES = `<style>@media (prefers-reduced-motion:no-preference){.blink{transform-box:fill-box;transform-origin:center;animation:b 5.5s infinite}.steam{animation:s 4s ease-in-out infinite alternate}.breath{transform-box:fill-box;transform-origin:bottom;animation:h 3.5s ease-in-out infinite alternate}}@keyframes b{0%,94%,100%{transform:none}97%{transform:scaleY(.1)}}@keyframes s{to{transform:translateY(-7px);opacity:.35}}@keyframes h{to{transform:scale(1.015,.975)}}</style>`;
-export const picture = (width, height, art, { moves = false } = {}) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${moves ? MOVES : ''}${art}</svg>\n`;
+/** Makes the file. The shapes that clip get new numbers, so that a change in one drawing leaves the other files as they are. */
+export function picture(width, height, art, { moves = false } = {}) {
+  const ids = [...new Set(art.match(/(?<=clipPath id=")c\d+/g))];
+  const numbered = art.replace(/(?<=id="|url\(#)c\d+/g, (id) => `c${ids.indexOf(id) + 1}`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${moves ? MOVES : ''}${numbered}</svg>\n`;
+}

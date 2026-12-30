@@ -1,4 +1,4 @@
-// Draws the pictures of the Capybara and Raccoon themes into app/. Run it again after you change a drawing.
+// Draws the pictures of the animal themes into app/. Run it again after you change a drawing.
 //   node scripts/make-animals.js
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,17 +11,24 @@ import { TEA } from './snacks.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
 const { ASLEEP, HAPPY } = EYES;
-const { capyHead, capySits, capyFlat, capyNaps, friendHead, friendSits, friendFlat, roonHead, roonSits, roonNaps, roonFlat } = animal;
+const { capyHead, capySits, capyFlat, capyNaps, lightHead, lightSits, lightFlat } = animal;
+const { head: roonHead, sits: roonSits, naps: roonNaps, flat: roonFlat } = animal.roon;
+const { head: pandaHead, sits: pandaSits, naps: pandaNaps, flat: pandaFlat } = animal.redPanda;
 const save = (name, width, height, art, options) => writeFileSync(join(APP, `${name}.svg`), picture(width, height, art, options));
 
 // ---------- animals with something in their paws ----------
 
 const held = (art, y, size = 1) => put(0, y, art, { size });
-const capyWith = { apple: () => capySits({ holds: held(snack.apple(), -40), half: 27 }), boba: (tea) => capySits({ holds: held(snack.boba(tea), -34, 0.9), half: 18 }), letter: () => capySits({ holds: held(snack.letter(), -38), half: 32 }) };
-const friendWith = { strawberry: () => friendSits({ holds: held(snack.strawberry(), -46, 1.05), half: 21 }), boba: (tea) => friendSits({ holds: held(snack.boba(tea), -44), half: 19, look: HAPPY }), diary: () => friendSits({ holds: held(snack.diary(), -44), half: 38, look: HAPPY }) };
+const capyWith = { apple: () => capySits({ holds: held(snack.apple(), -40), half: 27 }), boba: (tea) => capySits({ holds: held(snack.boba(tea), -34, 0.9), half: 18 }), letter: () => capySits({ holds: held(snack.letter(), -38), half: 32 }), diary: () => capySits({ holds: held(snack.diary(), -36), half: 38 }) };
+const lightWith = { apple: () => lightSits({ holds: held(snack.apple(), -46), half: 27 }), letter: () => lightSits({ holds: held(snack.letter(), -44), half: 32, look: HAPPY }), strawberry: () => lightSits({ holds: held(snack.strawberry(), -46, 1.05), half: 21 }), boba: (tea) => lightSits({ holds: held(snack.boba(tea), -44), half: 19, look: HAPPY }), diary: () => lightSits({ holds: held(snack.diary(), -44), half: 38, look: HAPPY }) };
 const roonWith = {
   pear: () => roonSits({ holds: held(snack.pear(), -46), half: 27 }), boba: (tea, options) => roonSits({ holds: held(snack.boba(tea), -36), half: 19, ...options }), letter: () => roonSits({ holds: held(snack.letter(), -44), half: 32, look: HAPPY }),
   diary: () => roonSits({ holds: held(snack.diary(), -44), half: 38 }), lollipop: () => roonSits({ holds: held(snack.yellowLollipop(), -50), half: 12, look: HAPPY }),
+};
+
+const pandaWith = {
+  peach: () => pandaSits({ holds: held(snack.peach(), -46), half: 28 }), bamboo: () => pandaSits({ holds: held(snack.bamboo(), -46, 1.15), half: 14, look: HAPPY, eats: true }), boba: (tea, options) => pandaSits({ holds: held(snack.boba(tea), -36), half: 19, ...options }),
+  letter: () => pandaSits({ holds: held(snack.letter(), -44), half: 32, look: HAPPY }), diary: () => pandaSits({ holds: held(snack.diary(), -44), half: 38 }),
 };
 
 // ---------- things in the scenes ----------
@@ -68,45 +75,78 @@ const scenes = (look, list) => Object.entries(list).forEach(([name, art]) => sav
 /** Two strings across a corner, with snacks on them. */
 const corner = (line, [first, second, third, fourth, fifth, sixth]) => bold(1.3, () => stroke('M0 176C60 150 150 70 178 0M0 84C36 70 70 38 84 0', line, 3)
   + put(20, 90, first(), { size: 0.62 }) + put(68, 48, second(), { size: 0.62, turn: -12 }) + put(24, 178, third(), { size: 0.72 }) + put(76, 142, fourth(), { size: 0.72, turn: -8 }) + put(128, 96, fifth(), { size: 0.72, turn: -10 }) + put(166, 44, sixth(), { size: 0.72, turn: -14 }));
+/** A nap on the string: a little smaller, so that the ears are not cut off. */
+const smallNap = (naps) => put(0, 0, naps(), { size: 0.9 });
 const pile = (fill, spots) => oval(22, 16, 20, 15, fill, 3) + spot(13, 9, 5, 2.6, '#ffffff99') + spots.map(([x, y]) => spot(x, y, 1.6, 1.6, '#b98d3e')).join('');
 const milkTea = () => snack.boba(TEA.MILK);
 const matcha = () => snack.boba(TEA.MATCHA);
 const pinkBoba = () => snack.boba(TEA.STRAWBERRY);
 const mango = () => snack.boba(TEA.MANGO);
+const thaiTea = () => snack.boba(TEA.THAI);
 const blueBoba = () => snack.boba(TEA.SEA);
 const snackRow = (list) => bold(1.3, () => list.map((draw, i) => put(32 + i * 66, 54, draw(), { size: 0.82 })).join(''));
 
-// ---------- capybaras ----------
+// ---------- the caramel capybara with the black cat ----------
 
 littles('capybara', [
-  face(capyHead, 0.7, 74), food(snack.apple, 1.95, 72), face(() => friendHead(), 0.78), food(milkTea, 1.35, 80), whole(capyWith.apple, 0.55), food(snack.strawberry, 2.05, 60),
-  whole(capyFlat, 0.45), food(snack.cornDog, 1.38, 57, 14), face(() => friendHead(HAPPY), 0.78), food(snack.iceCream, 1.42, 62, 10), food(snack.chicken, 1.55, 60), food(pinkBoba, 1.35, 80),
+  face(capyHead, 0.7, 74), food(snack.apple, 1.95, 72), whole(capyFlat, 0.45), food(milkTea, 1.35, 80), whole(capyWith.apple, 0.55), food(snack.strawberry, 2.05, 60),
+  whole(capyNaps, 0.45), food(snack.cornDog, 1.38, 57, 14), face(capyHead, 0.7, 74), food(snack.iceCream, 1.42, 62, 10), food(snack.chicken, 1.55, 60), food(pinkBoba, 1.35, 80),
 ]);
 save('capybara-face', 120, 100, bold(1.5, () => put(60, 58, capyHead(), { size: 0.56 })));
-save('capybara-button', 120, 100, bold(1.5, () => put(60, 53, friendHead(HAPPY), { size: 0.68 })));
+save('capybara-button', 120, 100, bold(1.5, () => put(60, 58, capyHead(), { size: 0.56 })));
 save('capybara-snack', 56, 56, bold(1.3, () => put(28, 32, snack.apple(), { size: 0.88 })));
-save('capybara-asleep', 120, 110, bold(1.5, () => put(60, 58, friendHead(ASLEEP), { size: 0.7 })));
-save('capybara-awake', 120, 110, bold(1.5, () => put(60, 58, friendHead(HAPPY), { size: 0.7 })));
+save('capybara-asleep', 120, 110, bold(1.5, () => put(60, 88, capyFlat(), { size: 0.43 })));
+save('capybara-awake', 120, 110, bold(1.5, () => put(60, 63, capyHead(), { size: 0.62 })));
 save('capybara-pile', 44, 32, pile('#ee6a5f', []));
-garland('capybara', '#8a6242', '#d9b58c', [capyFlat, () => friendFlat(), capyNaps, () => friendFlat(HAPPY), capyFlat, () => friendFlat(ASLEEP)], [snack.apple, snack.star, snack.strawberry, snack.apple, snack.heart, snack.candy]);
+garland('capybara', '#8a6242', '#d9b58c', [capyFlat, capyNaps, capyFlat, capyNaps, capyFlat, capyNaps], [snack.apple, snack.star, snack.strawberry, snack.apple, snack.heart, snack.candy]);
 save('capybara-corner-br', 200, 200, put(92, 194, capyWith.apple(), { size: 0.76 }) + put(178, 178, snack.strawberry(), { size: 0.6 }));
 save('capybara-corner-tl', 200, 200, corner('#a87a52', [snack.apple, snack.star, snack.strawberry, snack.candy, snack.heart, snack.apple]));
-save('capybara-row', 330, 100, bold(1.3, () => put(78, 96, capyFlat(), { size: 0.57 }) + put(208, 96, friendFlat(HAPPY), { size: 0.43 }) + put(296, 78, snack.apple(), { size: 0.7 })));
+save('capybara-row', 330, 100, bold(1.3, () => put(78, 96, capyFlat(), { size: 0.57 }) + put(216, 96, capyNaps(), { size: 0.45 }) + put(304, 80, snack.apple(), { size: 0.62 })));
 save('capybara-row-2', 330, 100, snackRow([milkTea, snack.strawberry, snack.cornDog, snack.candy, snack.iceCream]));
-floating('capybara', [snack.apple(), put(0, 0, capyHead(), { size: 0.5 }), snack.strawberry(), milkTea(), put(0, 0, friendHead(HAPPY), { size: 0.55 }), snack.iceCream(), snack.heart(), snack.cornDog(), snack.greenApple(), pinkBoba(), snack.dumpling(), snack.chicken()], [snack.star(), snack.apple(), snack.candy()]);
+floating('capybara', [snack.apple(), put(0, 0, capyHead(), { size: 0.5 }), snack.strawberry(), milkTea(), put(0, 60, capyFlat(), { size: 0.42 }), snack.iceCream(), snack.heart(), snack.cornDog(), snack.chicken(), pinkBoba(), snack.dumpling(), snack.fishCake()], [snack.star(), snack.apple(), snack.candy()]);
 scenes('capybara', {
-  apple: shadow + put(94, 224, capyWith.apple(), { size: 0.95 }) + put(206, 226, friendWith.strawberry(), { size: 0.34 }),
+  apple: shadow + put(106, 224, capyWith.apple(), { size: 0.96 }) + put(218, 210, snack.strawberry(), { size: 0.6 }),
   nap: shadow + breathes(put(120, 224, capyNaps(), { size: 0.86 })) + put(176, 74, snack.sleeps()) + put(82, 108, snack.apple(), { size: 0.5, turn: -6 }),
-  stack: shadow + breathes(put(120, 224, friendFlat(ASLEEP), { size: 0.86 }) + put(120, 126, capyFlat(), { size: 0.6 })),
-  boba: shadow + put(64, 224, capyWith.boba(TEA.STRAWBERRY), { size: 0.62 }) + put(176, 224, friendWith.boba(TEA.MANGO), { size: 0.66 }),
-  hotpot: dinner(capySits(behindTable), friendSits({ ...behindTable, look: HAPPY, eats: true }), snack.hotpot(), eatsHotpot(PAW.CAPY)),
+  stack: shadow + breathes(put(120, 224, lightFlat(ASLEEP), { size: 0.86 }) + put(120, 126, capyFlat(), { size: 0.6 })),
+  boba: shadow + put(104, 224, capyWith.boba(TEA.STRAWBERRY), { size: 0.92 }) + put(212, 203, milkTea(), { size: 0.62 }),
+  hotpot: dinner(capySits(behindTable), lightSits({ ...behindTable, look: HAPPY, eats: true }), snack.hotpot(), eatsHotpot(PAW.CAPY)),
   bbq: dinner(capySits(behindTable), roonSits({ ...behindTable, look: HAPPY, eats: true, hasTail: false }), snack.grill(), turnsMeat(PAW.CAPY) + eatsWrap(PAW.ROON)),
-  diary: shadow + put(100, 224, friendWith.diary(), { size: 1 }) + put(206, 226, capySits(), { size: 0.33 }),
-  moon: night + shadow + put(74, 224, animal.capyFromBehind(), { size: 0.56 }) + put(174, 224, animal.friendFromBehind(), { size: 0.52 }),
+  diary: shadow + put(120, 224, capyWith.diary(), { size: 0.96 }),
+  moon: night + shadow + put(120, 224, animal.capyFromBehind(), { size: 0.62 }),
   letter: shadow + put(120, 224, capyWith.letter(), { size: 0.86 }) + hearts,
 });
 
-// ---------- raccoons ----------
+// ---------- the light capybara ----------
+
+littles('light-capybara', [
+  face(() => lightHead(), 0.78), food(snack.apple, 1.95, 72), face(() => lightHead(HAPPY), 0.78), food(matcha, 1.35, 80), whole(lightWith.apple, 0.62), food(snack.strawberry, 2.05, 60),
+  whole(lightFlat, 0.45), food(snack.cheeseDog, 1.5, 54, 14), face(() => lightHead(ASLEEP), 0.78), food(snack.melonIce, 1.5, 60, 10), food(snack.dumpling, 2.4, 66), food(mango, 1.35, 80),
+]);
+save('light-capybara-face', 120, 100, bold(1.5, () => put(60, 53, lightHead(), { size: 0.68 })));
+save('light-capybara-button', 120, 100, bold(1.5, () => put(60, 53, lightHead(HAPPY), { size: 0.68 })));
+save('light-capybara-snack', 56, 56, bold(1.3, () => put(28, 32, snack.apple(), { size: 0.88 })));
+save('light-capybara-asleep', 120, 110, bold(1.5, () => put(60, 58, lightHead(ASLEEP), { size: 0.7 })));
+save('light-capybara-awake', 120, 110, bold(1.5, () => put(60, 58, lightHead(HAPPY), { size: 0.7 })));
+save('light-capybara-pile', 44, 32, pile('#ee6a5f', []));
+garland('light-capybara', '#5f7f42', '#a5c07e', [() => lightFlat(), () => lightFlat(ASLEEP), () => lightFlat(HAPPY), () => lightFlat(), () => lightFlat(ASLEEP), () => lightFlat(HAPPY)], [snack.apple, snack.star, snack.strawberry, snack.apple, snack.heart, snack.dumpling]);
+save('light-capybara-corner-br', 200, 200, put(88, 194, lightWith.apple(), { size: 0.88 }) + put(180, 178, snack.strawberry(), { size: 0.6 }));
+save('light-capybara-corner-tl', 200, 200, corner('#7f9c5c', [snack.apple, snack.star, snack.strawberry, snack.candy, snack.heart, snack.apple]));
+save('light-capybara-row', 330, 100, bold(1.3, () => put(80, 96, lightFlat(), { size: 0.6 }) + put(218, 96, lightFlat(HAPPY), { size: 0.45 }) + put(304, 80, snack.apple(), { size: 0.62 })));
+save('light-capybara-row-2', 330, 100, snackRow([matcha, snack.strawberry, snack.cheeseDog, snack.candy, snack.melonIce]));
+floating('light-capybara', [snack.apple(), put(0, 0, lightHead(HAPPY), { size: 0.55 }), snack.strawberry(), matcha(), put(0, 0, lightHead(ASLEEP), { size: 0.55 }), snack.melonIce(), snack.heart(), snack.cheeseDog(), snack.greenApple(), mango(), snack.dumpling(), snack.chicken()], [snack.star(), snack.apple(), snack.candy()]);
+scenes('light-capybara', {
+  apple: shadow + put(108, 224, lightWith.apple(), { size: 1.1 }) + put(26, 60, snack.star(), { size: 0.6, turn: -10 }) + put(206, 50, snack.star(), { size: 0.8, turn: 10 }),
+  nap: shadow + breathes(put(120, 224, lightFlat(ASLEEP), { size: 0.86 })) + put(170, 92, snack.sleeps()) + put(120, 113, snack.apple(), { size: 0.55, turn: -6 }),
+  strawberry: shadow + put(120, 224, lightWith.strawberry(), { size: 1.1 }) + hearts,
+  boba: shadow + put(66, 224, lightWith.boba(TEA.MANGO), { size: 0.64 }) + put(180, 224, roonWith.boba(TEA.MATCHA, { hasTail: false }), { size: 0.55 }),
+  hotpot: dinner(lightSits({ ...behindTable, look: HAPPY, eats: true }), roonSits({ ...behindTable, eats: true, hasTail: false }), snack.hotpot(), eatsHotpot(PAW.LIGHT)),
+  bbq: dinner(lightSits({ ...behindTable, look: HAPPY, eats: true }), capySits(behindTable), snack.grill(), turnsMeat(PAW.LIGHT)),
+  diary: shadow + put(120, 224, lightWith.diary(), { size: 1.1 }),
+  moon: night + shadow + put(120, 224, animal.lightFromBehind(), { size: 0.66 }),
+  letter: shadow + put(120, 224, lightWith.letter(), { size: 1.04 }) + hearts,
+});
+
+// ---------- the raccoon ----------
 
 littles('raccoon', [
   face(() => roonHead(), 0.57), food(snack.pear, 1.95, 68), face(() => roonHead(HAPPY), 0.57), food(matcha, 1.35, 80), whole(roonWith.pear, 0.47, 50), food(snack.strawberry, 2.05, 60),
@@ -118,8 +158,7 @@ save('raccoon-snack', 56, 56, bold(1.3, () => put(28, 31, snack.pear(), { size: 
 save('raccoon-asleep', 132, 116, bold(1.5, () => put(66, 64, roonHead(ASLEEP), { size: 0.62 })));
 save('raccoon-awake', 132, 116, bold(1.5, () => put(66, 64, roonHead(HAPPY), { size: 0.62 })));
 save('raccoon-pile', 44, 32, pile('#e9c671', [[22, 12], [31, 17], [16, 20], [26, 24]]));
-const smallNap = () => put(0, 0, roonNaps(), { size: 0.9 }); // so that the ears are under the top bar
-garland('raccoon', '#4b5b66', '#a9bcc8', [() => roonFlat(), smallNap, () => roonFlat(HAPPY), () => roonFlat(ASLEEP), () => roonFlat(), smallNap], [snack.pear, snack.star, snack.strawberry, snack.pear, snack.heart, snack.blueCandy]);
+garland('raccoon', '#4b5b66', '#a9bcc8', [() => roonFlat(), () => smallNap(roonNaps), () => roonFlat(HAPPY), () => roonFlat(ASLEEP), () => roonFlat(), () => smallNap(roonNaps)], [snack.pear, snack.star, snack.strawberry, snack.pear, snack.heart, snack.blueCandy]);
 save('raccoon-corner-br', 200, 200, put(79, 194, roonWith.pear(), { size: 0.74 }));
 save('raccoon-corner-tl', 200, 200, corner('#7d93a1', [snack.pear, snack.star, snack.strawberry, snack.blueCandy, snack.heart, snack.pear]));
 save('raccoon-row', 330, 100, bold(1.3, () => put(58, 94, roonFlat(), { size: 0.52 }) + put(219, 94, roonNaps(), { size: 0.52 }) + put(308, 80, snack.pear(), { size: 0.55 })));
@@ -128,11 +167,41 @@ floating('raccoon', [snack.pear(), put(0, 0, roonHead(HAPPY), { size: 0.5 }), sn
 scenes('raccoon', {
   pear: shadow + put(95, 224, roonWith.pear(), { size: 0.9 }) + put(196, 52, snack.star(), { size: 0.8, turn: 10 }) + put(222, 88, snack.star(), { size: 0.55, turn: -10 }),
   nap: shadow + breathes(put(122, 224, roonNaps(), { size: 0.88 })) + put(176, 92, snack.sleeps()),
-  sweets: shadow + put(92, 224, roonWith.lollipop(), { size: 0.86 }) + put(200, 226, friendWith.strawberry(), { size: 0.4 }),
+  sweets: shadow + put(92, 224, roonWith.lollipop(), { size: 0.86 }) + put(200, 226, lightWith.strawberry(), { size: 0.4 }),
   boba: shadow + put(60, 224, roonWith.boba(TEA.MATCHA, { hasTail: false }), { size: 0.58 }) + put(178, 224, capyWith.boba(TEA.THAI), { size: 0.6 }),
   hotpot: dinner(capySits(behindTable), roonSits({ ...behindTable, eats: true, hasTail: false }), snack.hotpot(), eatsHotpot(PAW.CAPY)),
-  bbq: dinner(friendSits(behindTable), roonSits({ ...behindTable, look: HAPPY, eats: true, hasTail: false }), snack.grill(), turnsMeat(PAW.FRIEND) + eatsWrap(PAW.ROON)),
+  bbq: dinner(lightSits(behindTable), roonSits({ ...behindTable, look: HAPPY, eats: true, hasTail: false }), snack.grill(), turnsMeat(PAW.LIGHT) + eatsWrap(PAW.ROON)),
   diary: shadow + put(95, 224, roonWith.diary(), { size: 0.9 }) + put(208, 66, snack.heart(), { size: 0.7, turn: 12 }),
-  moon: night + shadow + put(70, 224, animal.roonFromBehind(), { size: 0.62 }) + put(178, 224, animal.capyFromBehind(), { size: 0.5 }),
+  moon: night + shadow + put(70, 224, animal.roon.fromBehind(), { size: 0.62 }) + put(178, 224, animal.capyFromBehind(), { size: 0.5 }),
   letter: shadow + put(95, 224, roonWith.letter(), { size: 0.9 }) + put(194, 48, snack.heart(), { size: 0.8, turn: 12 }) + put(222, 88, snack.heart(), { size: 0.55, turn: -14 }),
+});
+
+// ---------- the red panda ----------
+
+littles('red-panda', [
+  face(() => pandaHead(), 0.57), food(snack.peach, 1.95, 70), face(() => pandaHead(HAPPY), 0.57), food(thaiTea, 1.35, 80), whole(pandaWith.peach, 0.47, 50), food(snack.strawberry, 2.05, 60),
+  whole(pandaNaps, 0.47, 64), food(snack.bamboo, 1.5, 64, 10), face(() => pandaHead(ASLEEP), 0.57), food(snack.iceCream, 1.42, 62, 10), food(snack.cornDog, 1.38, 57, 14), food(pinkBoba, 1.35, 80),
+]);
+save('red-panda-face', 132, 108, bold(1.5, () => put(66, 60, pandaHead(), { size: 0.62 })));
+save('red-panda-button', 132, 108, bold(1.5, () => put(66, 60, pandaHead(HAPPY), { size: 0.62 })));
+save('red-panda-snack', 56, 56, bold(1.3, () => put(28, 31, snack.peach(), { size: 0.86 })));
+save('red-panda-asleep', 132, 116, bold(1.5, () => put(66, 64, pandaHead(ASLEEP), { size: 0.62 })));
+save('red-panda-awake', 132, 116, bold(1.5, () => put(66, 64, pandaHead(HAPPY), { size: 0.62 })));
+save('red-panda-pile', 44, 32, pile('#fbb9a0', []));
+garland('red-panda', '#5f7f42', '#b5cf86', [() => pandaFlat(), () => smallNap(pandaNaps), () => pandaFlat(HAPPY), () => pandaFlat(ASLEEP), () => pandaFlat(), () => smallNap(pandaNaps)], [snack.peach, snack.star, snack.strawberry, snack.peach, snack.heart, snack.candy]);
+save('red-panda-corner-br', 200, 200, put(79, 194, pandaWith.peach(), { size: 0.74 }));
+save('red-panda-corner-tl', 200, 200, corner('#7f9c5c', [snack.peach, snack.star, snack.strawberry, snack.candy, snack.heart, snack.peach]));
+save('red-panda-row', 330, 100, bold(1.3, () => put(58, 94, pandaFlat(), { size: 0.52 }) + put(219, 94, pandaNaps(), { size: 0.52 }) + put(308, 80, snack.peach(), { size: 0.55 })));
+save('red-panda-row-2', 330, 100, snackRow([thaiTea, snack.strawberry, snack.cornDog, snack.candy, snack.iceCream]));
+floating('red-panda', [snack.peach(), put(0, 0, pandaHead(HAPPY), { size: 0.5 }), snack.strawberry(), thaiTea(), put(0, 0, pandaHead(ASLEEP), { size: 0.5 }), snack.iceCream(), snack.heart(), snack.cornDog(), snack.bamboo(), pinkBoba(), snack.dumpling(), snack.chicken()], [snack.star(), snack.peach(), snack.candy()]);
+scenes('red-panda', {
+  peach: shadow + put(95, 224, pandaWith.peach(), { size: 0.9 }) + put(196, 52, snack.star(), { size: 0.8, turn: 10 }) + put(222, 88, snack.star(), { size: 0.55, turn: -10 }),
+  nap: shadow + breathes(put(122, 224, pandaNaps(), { size: 0.88 })) + put(176, 92, snack.sleeps()),
+  bamboo: shadow + put(95, 224, pandaWith.bamboo(), { size: 0.9 }) + put(206, 66, snack.heart(), { size: 0.7, turn: 12 }),
+  boba: shadow + put(60, 224, pandaWith.boba(TEA.THAI, { hasTail: false }), { size: 0.58 }) + put(178, 224, roonWith.boba(TEA.MATCHA, { hasTail: false }), { size: 0.58 }),
+  hotpot: dinner(lightSits({ ...behindTable, look: HAPPY, eats: true }), pandaSits({ ...behindTable, eats: true, hasTail: false }), snack.hotpot(), eatsHotpot(PAW.LIGHT)),
+  bbq: dinner(capySits(behindTable), pandaSits({ ...behindTable, look: HAPPY, eats: true, hasTail: false }), snack.grill(), turnsMeat(PAW.CAPY) + eatsWrap(PAW.RED_PANDA)),
+  diary: shadow + put(95, 224, pandaWith.diary(), { size: 0.9 }) + put(208, 66, snack.heart(), { size: 0.7, turn: 12 }),
+  moon: night + shadow + put(108, 224, animal.redPanda.fromBehind(), { size: 0.7 }),
+  letter: shadow + put(95, 224, pandaWith.letter(), { size: 0.9 }) + put(194, 48, snack.heart(), { size: 0.8, turn: 12 }) + put(222, 88, snack.heart(), { size: 0.55, turn: -14 }),
 });

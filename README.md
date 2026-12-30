@@ -14,7 +14,7 @@ A diary for the web and iPhone that only you can read. Every page and photo is l
 - **Words and Fix dictation:** a list of names and words that dictation gets wrong, and a button that corrects the text with it. You see each change before you use it
 - **Letters to yourself:** a page can have a day that is still to come. It stays out of "Latest pages" until then
 - **New Year:** a category of its own for the page you write once a year, one envelope for each year. It opens only with a secret word, and its pages are never in the calendar, the search or the other lists. You find it below the years in **Diary**. Old ones get there with the import, while New Year is open
-- **Themes:** Roses, Capybaras or Raccoons, each with day and evening colors. Choose one in **Settings**; each device keeps its own choice
+- **Themes:** Roses, My capy (with his black cat), Light capy, Roon the raccoon or Red panda, each with day and evening colors. Choose one in **Settings**; each device keeps its own choice
 - **Import from OneNote**, and a backup file
 
 ## How the lock works
@@ -101,13 +101,13 @@ app/                  the website
   notes.js, move.js   import and backup; dates.js reads the day from the name of an old page
   fix.js              Fix dictation
   pages.js, app.js    the screens, and what the buttons do
-  style.css           the design and the Roses theme; themes.css has the Capybaras and Raccoons themes
+  style.css           the design and the Roses theme; themes.css has the animal themes
   map.js, places.js   the map and the names of places; world.js and cities.js are its outlines and cities
 supabase/schema.sql   tables and privacy rules; safe to run again
 scripts/build.js      builds dist/
 scripts/make-map.js   makes world.js and cities.js again from newer data
-scripts/make-animals.js  draws the pictures of the animal themes (app/capybara-*.svg, app/raccoon-*.svg)
-  animal-parts.js     the capybaras and the raccoon
+scripts/make-animals.js  draws the pictures of the animal themes (app/capybara-*.svg, app/light-capybara-*.svg, app/raccoon-*.svg, app/red-panda-*.svg)
+  animal-parts.js     the capybaras, the raccoon and the red panda
   snacks.js           the snacks and small things that all animal themes share
   pencil.js           the shaky pencil line
 tests/                tests, and a local stand-in for Supabase

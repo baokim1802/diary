@@ -38,34 +38,64 @@ export const capyNaps = () => cat(60, -120, 0.95) + shape('M-30 -88C10 -128 104 
   + put(-46, 0, put(0, 53, capyEars(), { size: 0.95 }) + shape(CAPY_HEAD, CAPY.fur, THICK) + put(0, 43, capyFace())) + toes(-88, -4, CAPY.fur) + toes(-6, -4, CAPY.fur);
 export const capyFromBehind = () => catFromBehind(2, -198) + capyEars() + shape(CAPY_BODY, CAPY.fur, THICK) + stroke('M-10 -20Q0 -30 10 -20', LINE, 3.4);
 
-// ---------- Capy's friend, the light capybara ----------
+// ---------- the light capybara ----------
 
-const FRIEND = { fur: '#edcb9f', dark: '#e3bd8d', nose: '#a87655' };
-const FRIEND_BODY = mirrored([0, -168], [[[46, -170], [66, -148], [70, -114]], [[74, -84], [94, -64], [92, -34]], [[90, -5], [52, 0], [0, 0]]]);
-const FRIEND_HEAD = mirrored([0, -56], [[[46, -58], [66, -36], [71, -4]], [[78, 34], [54, 50], [0, 50]]]);
-const friendEars = () => both(shape('M-54 -150C-66 -166 -48 -178 -36 -165', FRIEND.dark, THICK));
-const friendFace = (look, eats) => shape('M-14 -124C-15 -134 15 -134 14 -124C13 -114 -13 -114 -14 -124Z', FRIEND.nose, THICK) + stroke('M0 -115v6') + mouth(-108, eats) + eyes(look, 45, -126, 5.4) + blush(-54, -105) + blush(54, -105);
+const LIGHT = { fur: '#edcb9f', dark: '#e3bd8d', nose: '#a87655' };
+const LIGHT_BODY = mirrored([0, -168], [[[46, -170], [66, -148], [70, -114]], [[74, -84], [94, -64], [92, -34]], [[90, -5], [52, 0], [0, 0]]]);
+const LIGHT_HEAD = mirrored([0, -56], [[[46, -58], [66, -36], [71, -4]], [[78, 34], [54, 50], [0, 50]]]);
+const lightEars = () => both(shape('M-54 -150C-66 -166 -48 -178 -36 -165', LIGHT.dark, THICK));
+const lightFace = (look, eats) => shape('M-14 -124C-15 -134 15 -134 14 -124C13 -114 -13 -114 -14 -124Z', LIGHT.nose, THICK) + stroke('M0 -115v6') + mouth(-108, eats) + eyes(look, 45, -126, 5.4) + blush(-54, -105) + blush(54, -105);
 
-export const friendSits = ({ holds = '', half = 25, look = EYES.OPEN, eats = false, showsPaws = true } = {}) => friendEars() + shape(FRIEND_BODY, FRIEND.fur, THICK) + feet(40, FRIEND.dark) + friendFace(look, eats) + holds + (showsPaws ? arms(FRIEND.fur, half) : '');
-export const friendHead = (look = EYES.OPEN) => put(0, 112, friendEars()) + shape(FRIEND_HEAD, FRIEND.fur, THICK) + put(0, 116, friendFace(look));
-export const friendFlat = (look = EYES.OPEN) => put(0, 51, friendEars()) + shape(PANCAKE, FRIEND.fur, THICK) + put(0, 54, friendFace(look)) + both(toes(-66, -5, FRIEND.fur));
-export const friendFromBehind = () => friendEars() + shape(FRIEND_BODY, FRIEND.fur, THICK) + stroke('M-10 -20Q0 -30 10 -20', LINE, 3.4);
+export const lightSits = ({ holds = '', half = 25, look = EYES.OPEN, eats = false, showsPaws = true } = {}) => lightEars() + shape(LIGHT_BODY, LIGHT.fur, THICK) + feet(40, LIGHT.dark) + lightFace(look, eats) + holds + (showsPaws ? arms(LIGHT.fur, half) : '');
+export const lightHead = (look = EYES.OPEN) => put(0, 112, lightEars()) + shape(LIGHT_HEAD, LIGHT.fur, THICK) + put(0, 116, lightFace(look));
+export const lightFlat = (look = EYES.OPEN) => put(0, 51, lightEars()) + shape(PANCAKE, LIGHT.fur, THICK) + put(0, 54, lightFace(look)) + both(toes(-66, -5, LIGHT.fur));
+export const lightFromBehind = () => lightEars() + shape(LIGHT_BODY, LIGHT.fur, THICK) + stroke('M-10 -20Q0 -30 10 -20', LINE, 3.4);
+
+// ---------- animals with a ringed tail ----------
+
+const RINGED_BODY = mirrored([0, -96], [[[50, -96], [84, -66], [86, -34]], [[87, -6], [50, 0], [0, 0]]]);
+/** The poses of an animal with a ringed tail. `ears` and `face` are drawn around the middle of the head. */
+function ringTailed({ fur, dark, arm, belly, ring, tip, headShape, ears, markings, face }) {
+  /** The path of a tail starts at its tip. */
+  const tail = (d, [x, y], width) => {
+    const line = (color, wide, more = '') => `<path d="${d}" fill="${NO_FILL}" stroke="${color}" stroke-width="${wide}" ${more}/>`;
+    return line(LINE, width + 7.2, 'stroke-linecap="round"') + line(fur, width, 'stroke-linecap="round"') + line(ring, width, 'stroke-dasharray="13 15"') + spot(x, y, width / 2, width / 2, tip);
+  };
+  const head = (look = EYES.OPEN, eats = false) => ears + paint(headShape, fur) + inside(headShape, markings) + shape(headShape, NO_FILL, THICK) + face(look, eats);
+  return {
+    head,
+    sits: ({ holds = '', half = 25, look = EYES.OPEN, eats = false, showsPaws = true, hasTail = true } = {}) => (hasTail ? tail('M136 -82C150 -42 122 -10 56 -25', [136, -82], 36) : '')
+      + shape(RINGED_BODY, fur, THICK) + spot(0, -34, 54, 29, belly) + feet(42, dark) + put(0, -122, head(look, eats)) + holds + (showsPaws ? arms(arm, half) : ''),
+    naps: () => shape('M-70 -30C-60 -96 0 -116 52 -108C104 -98 128 -62 124 -30C120 -4 90 0 30 0H-40C-60 0 -72 -8 -70 -30Z', fur, THICK) + put(-30, -74, head(EYES.ASLEEP)) + tail('M-34 -7C6 -1 72 -4 108 -32', [-34, -7], 25),
+    flat: (look = EYES.OPEN) => tail('M150 -58C158 -22 124 -12 60 -20', [150, -58], 30) + put(0, -62, head(look)) + both(oval(-50, -5, 19, 10, dark, THICK)),
+    fromBehind: () => shape(RINGED_BODY, fur, THICK) + put(0, -122, ears + shape(headShape, fur, THICK)) + tail('M96 -62C112 -22 70 2 4 -22', [96, -62], 34),
+  };
+}
+const nose = (y) => spot(0, y, 7, 5.4, DARK) + spot(-2.2, y - 1.8, 2.2, 1.2, '#ffffff99');
+const POINTED_EAR = 'M-64 -31C-76 -65 -72 -89 -56 -89C-40 -87 -26 -73 -18 -61';
+const INSIDE_EAR = 'M-59 -45C-65 -65 -62 -77 -54 -77C-45 -75 -37 -67 -32 -60Z';
 
 // ---------- Roon, the raccoon ----------
 
 const ROON = { fur: '#d3c9c2', dark: '#a18e86' };
-const ROON_HEAD = mirrored([0, -70], [[[40, -70], [65, -53], [74, -22]], [[78, -7], [89, 2], [99, 8]], [[103, 12], [99, 17], [91, 18]], [[96, 24], [98, 29], [95, 33]], [[91, 37], [85, 37], [79, 36]], [[62, 56], [34, 61], [0, 61]]]);
-const ROON_BODY = mirrored([0, -96], [[[50, -96], [84, -66], [86, -34]], [[87, -6], [50, 0], [0, 0]]]);
-const roonEars = () => both(shape('M-64 -24C-76 -58 -72 -82 -56 -82C-40 -80 -26 -66 -18 -54', ROON.fur, THICK) + paint('M-59 -38C-65 -58 -62 -70 -54 -70C-45 -68 -37 -60 -32 -53Z', ROON.dark));
-/** A tail with rings. The path starts at the dark tip. */
-const tail = (d, [x, y], width) => `<path d="${d}" fill="${NO_FILL}" stroke="${LINE}" stroke-width="${width + 7.2}" stroke-linecap="round"/><path d="${d}" fill="${NO_FILL}" stroke="${ROON.fur}" stroke-width="${width}" stroke-linecap="round"/><path d="${d}" fill="${NO_FILL}" stroke="${ROON.dark}" stroke-width="${width}" stroke-dasharray="13 15"/>${spot(x, y, width / 2, width / 2, ROON.dark)}`;
-const sittingTail = () => tail('M136 -82C150 -42 122 -10 56 -25', [136, -82], 36);
-const markings = () => both(paint('M1 19C-3 1 -15 -21 -38 -21C-57 -20 -68 -4 -78 11L-115 9L-60 89H1Z', CREAM)) + both(paint('M-11 19C-12 1 -25 -9 -40 -7C-56 -4 -65 12 -68 24C-70 35 -60 38 -48 37C-29 36 -12 35 -11 19Z', ROON.dark)) + paint('M-8 -81C-7 -35 -5 -15 0 3C5 -15 7 -35 8 -81Z', ROON.dark);
+export const roon = ringTailed({
+  fur: ROON.fur, dark: ROON.dark, arm: ROON.fur, belly: CREAM, ring: ROON.dark, tip: ROON.dark,
+  headShape: mirrored([0, -70], [[[40, -70], [65, -53], [74, -22]], [[78, -7], [89, 2], [99, 8]], [[103, 12], [99, 17], [91, 18]], [[96, 24], [98, 29], [95, 33]], [[91, 37], [85, 37], [79, 36]], [[62, 56], [34, 61], [0, 61]]]),
+  ears: both(shape(POINTED_EAR, ROON.fur, THICK) + paint(INSIDE_EAR, ROON.dark)),
+  markings: both(paint('M1 19C-3 1 -15 -21 -38 -21C-57 -20 -68 -4 -78 11L-115 9L-60 89H1Z', CREAM)) + both(paint('M-11 19C-12 1 -25 -9 -40 -7C-56 -4 -65 12 -68 24C-70 35 -60 38 -48 37C-29 36 -12 35 -11 19Z', ROON.dark)) + paint('M-8 -81C-7 -35 -5 -15 0 3C5 -15 7 -35 8 -81Z', ROON.dark),
+  face: (look, eats) => eyes(look, 39, 15, 7) + nose(26) + mouth(35, eats) + blush(-55, 45) + blush(55, 45),
+});
 
-export const roonHead = (look = EYES.OPEN, eats = false) => put(0, -7, roonEars()) + paint(ROON_HEAD, ROON.fur) + inside(ROON_HEAD, markings()) + shape(ROON_HEAD, NO_FILL, THICK) + eyes(look, 39, 15, 7) + spot(0, 26, 7, 5.4, DARK) + spot(-2.2, 24.2, 2.2, 1.2, '#ffffff99') + mouth(35, eats) + blush(-55, 45) + blush(55, 45);
-export const roonSits = ({ holds = '', half = 25, look = EYES.OPEN, eats = false, showsPaws = true, hasTail = true } = {}) => (hasTail ? sittingTail() : '') + shape(ROON_BODY, ROON.fur, THICK) + spot(0, -34, 54, 29, CREAM) + feet(42, ROON.dark) + put(0, -122, roonHead(look, eats)) + holds + (showsPaws ? arms(ROON.fur, half) : '');
-export const roonNaps = () => shape('M-70 -30C-60 -96 0 -116 52 -108C104 -98 128 -62 124 -30C120 -4 90 0 30 0H-40C-60 0 -72 -8 -70 -30Z', ROON.fur, THICK) + put(-30, -74, roonHead(EYES.ASLEEP)) + tail('M-34 -7C6 -1 72 -4 108 -32', [-34, -7], 25);
-export const roonFlat = (look = EYES.OPEN) => tail('M150 -58C158 -22 124 -12 60 -20', [150, -58], 30) + put(0, -62, roonHead(look)) + both(oval(-50, -5, 19, 10, ROON.dark, THICK));
-export const roonFromBehind = () => shape(ROON_BODY, ROON.fur, THICK) + put(0, -122, put(0, -7, roonEars()) + shape(ROON_HEAD, ROON.fur, THICK)) + tail('M96 -62C112 -22 70 2 4 -22', [96, -62], 34);
+// ---------- the red panda ----------
 
-export const PAW = { CAPY: CAPY.fur, FRIEND: FRIEND.fur, ROON: ROON.dark };
+const RED_PANDA = { fur: '#dd8450', dark: '#8f5843', tear: '#b9592f', ring: '#f6cfa2' };
+export const redPanda = ringTailed({
+  fur: RED_PANDA.fur, dark: RED_PANDA.dark, arm: RED_PANDA.dark, belly: RED_PANDA.dark, ring: RED_PANDA.ring, tip: RED_PANDA.dark,
+  headShape: mirrored([0, -68], [[[44, -68], [72, -50], [81, -18]], [[85, -4], [95, 6], [101, 14]], [[103, 19], [99, 23], [93, 24]], [[86, 48], [46, 62], [0, 62]]]),
+  ears: both(shape(POINTED_EAR, CREAM, THICK) + paint(INSIDE_EAR, RED_PANDA.tear)),
+  markings: both(paint('M-52 26C-62 10 -84 0 -110 4V70H-30C-44 56 -50 40 -52 26Z', CREAM) + paint('M-22 -14C-26 -28 -46 -32 -56 -20C-60 -12 -50 -8 -42 -9C-34 -10 -26 -6 -22 -14Z', CREAM)
+    + paint('M-55 14C-54 -3 -27 -3 -26 14C-31 34 -28 52 -14 64L-30 70C-50 62 -58 38 -55 14Z', RED_PANDA.tear)) + paint(mirrored([0, 8], [[[14, 8], [33, 18], [33, 38]], [[33, 56], [18, 66], [0, 66]]]), CREAM),
+  face: (look, eats) => eyes(look, 40, 10, 7) + nose(21) + mouth(30, eats) + blush(-70, 38) + blush(70, 38),
+});
+
+export const PAW = { CAPY: CAPY.fur, LIGHT: LIGHT.fur, ROON: ROON.dark, RED_PANDA: RED_PANDA.dark };

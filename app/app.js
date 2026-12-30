@@ -22,13 +22,15 @@ const CHECK_MS = 10_000; // how often the app looks if it is time to close
 const THEME_KEY = 'diary:theme';
 const THEMES = [['', 'Like my device'], ['light', 'Day'], ['dark', 'Evening']];
 const LOOK_KEY = 'diary:look';
-const LOOKS = [[LOOK.ROSE, 'Roses', 'rose-mini.webp'], [LOOK.CAPYBARA, 'Capybaras', 'capybara-face.svg'], [LOOK.RACCOON, 'Raccoons', 'raccoon-face.svg']];
+const LOOKS = [[LOOK.ROSE, 'Roses', 'rose-mini.webp'], [LOOK.CAPYBARA, 'My capy', 'capybara-face.svg'], [LOOK.LIGHT_CAPYBARA, 'Light capy', 'light-capybara-face.svg'], [LOOK.RACCOON, 'Roon', 'raccoon-face.svg'], [LOOK.RED_PANDA, 'Red panda', 'red-panda-face.svg']];
 const VIEW_KEY = 'diary:view';
 // The pictures in the corner: <theme>-scene-<name>.svg
 const SCENES = {
   [LOOK.ROSE]: ['prince', 'watching', 'moon', 'reading', 'glass', 'vase', 'planet', 'letter'],
   [LOOK.CAPYBARA]: ['apple', 'nap', 'stack', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
+  [LOOK.LIGHT_CAPYBARA]: ['apple', 'nap', 'strawberry', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
   [LOOK.RACCOON]: ['pear', 'nap', 'sweets', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
+  [LOOK.RED_PANDA]: ['peach', 'nap', 'bamboo', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
 };
 const NAV = [['', 'Home'], ['diary', 'Diary'], ['calendar', 'Calendar'], ['map', 'Map'], ['search', 'Search'], ['words', 'Words']];
 const PLACE = { HOME: '', DIARY: 'diary', PAGE: 'page', CALENDAR: 'calendar', MAP: 'map', SEARCH: 'search', CHECK: 'check', WORDS: 'words', WRITE: 'write', NEW_YEAR: 'new-year' };
