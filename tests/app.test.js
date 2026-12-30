@@ -6,7 +6,7 @@ import { addMonths, daysInMonth, isDay, makeDay, newYearOf, readName } from '../
 import { CHANGE, MAX_LETTERS, compare, fixDictation } from '../app/fix.js';
 import { OPENS, changeCode, createVault, lock, lockForDevice, lockWithWord, makeCode, newYearKey, openWithWord, readCode, showCode, unlock } from '../app/lock.js';
 import { backupNames, backupText, placeFiles, readFolder } from '../app/notes.js';
-import { WORLD, addressBook, addressesIn, citiesLike, citiesNamed, groupPins, hasPlace, inheritAddress, inheritSpot, placesOf, readCities, realFirst, toMap, toSpot, withAddress, withSpot } from '../app/places.js';
+import { WORLD, addressBook, addressesIn, citiesLike, citiesNamed, groupPins, hasPlace, inheritAddress, inheritSpot, isRough, placeNear, placesOf, readAddress, readCities, realFirst, toMap, toSpot, withAddress, withHere, withSpot } from '../app/places.js';
 import { FILE_TYPE, WEATHER, emptyPage } from '../app/rules.js';
 import { esc, fileMark, find, fromWriting, snippet, toHtml, toWriting } from '../app/text.js';
 import { createZip } from '../app/zip.js';
@@ -230,6 +230,36 @@ test('a new name keeps the spot', () => {
   assert.deepEqual(inheritSpot([], ['ĐL'], 'Đà Lạt'), []);
   assert.deepEqual(withSpot(both, 'đl', null), [right]);
   assert.deepEqual(withSpot([old], 'ĐL', { lat: 5, lon: 6 }), [{ name: 'ĐL', lat: 5, lon: 6 }]);
+});
+
+test('knows the place where you are', () => {
+  const home = { lat: 34.0556, lon: -117.1825, isExact: true };
+  const places = [{ name: 'Redlands', spot: { lat: 34.0557, lon: -117.1825 } }, { name: 'Nhà', spot: home }, { name: 'Cafe', spot: { lat: 34.0556, lon: -117.1812, isExact: true } }, { name: 'Máy bay', spot: null }];
+  const at = (lat, lon, accuracy = 20) => placeNear(places, { lat, lon, accuracy })?.name ?? null;
+  assert.equal(at(34.0556, -117.1825), 'Nhà');
+  assert.equal(at(34.0565, -117.1825), 'Nhà'); // about 100 meters north
+  assert.equal(at(34.0556, -117.1815), 'Cafe'); // the closer one of two
+  assert.equal(at(34.0576, -117.1825), null); // about 220 meters
+  assert.equal(at(34.0576, -117.1825, 240), 'Nhà');
+  assert.equal(placeNear([], { ...home, accuracy: 5 }), null);
+  assert.ok(isRough({ accuracy: 2000 }) && !isRough({ accuracy: 30 }));
+});
+
+test('reads an address from OpenStreetMap', () => {
+  assert.equal(readAddress({ address: { house_number: '350', road: '5th Avenue', suburb: 'Manhattan', city: 'New York', state: 'New York', postcode: '10118' } }), '350 5th Avenue, Manhattan, New York 10118');
+  assert.equal(readAddress({ address: { house_number: '1', road: 'Công trường Công xã Paris', suburb: 'Phường Sài Gòn', city: 'Thành phố Hồ Chí Minh', postcode: '71016' } }), '1 Công trường Công xã Paris, Phường Sài Gòn, Thành phố Hồ Chí Minh, 71016');
+  assert.equal(readAddress({ address: { road: 'Main Street', town: 'Oak', state: 'Texas' } }), 'Main Street, Oak, Texas');
+  assert.equal(readAddress({ error: 'Unable to geocode' }), '');
+});
+
+test('keeps the spot where you were, but never moves one that is exact', () => {
+  const [here, there] = [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }];
+  const exact = [{ name: 'Nhà', ...here, isExact: true }];
+  assert.deepEqual(withHere([], 'Nhà', here), exact);
+  assert.deepEqual(withHere([{ name: 'nhà', ...there }], 'Nhà', here), exact); // the middle of a city makes room
+  assert.equal(withHere(exact, 'nhà', there), exact);
+  assert.deepEqual(inheritSpot(exact, ['Nhà'], 'Home'), [...exact, { name: 'Home', ...here, isExact: true }]);
+  assert.deepEqual(withSpot(exact, 'Nhà', there), [{ name: 'Nhà', ...there }]); // moved by hand
 });
 
 test('places that are on the map come first, and the ones without an address last', () => {

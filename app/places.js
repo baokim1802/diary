@@ -31,14 +31,40 @@ export function realFirst(places, addressOf) {
   return [...places.filter((place) => place.spot), ...offMap.filter(({ name }) => addressOf(name)), ...offMap.filter(({ name }) => !addressOf(name))];
 }
 
-/** The spots with a new one for this name. Without a `spot` the place leaves the map. */
-export const withSpot = (spots, name, spot) => [...spots.filter((one) => !isSamePlace(one.name, name)), ...(spot ? [{ name, lat: spot.lat, lon: spot.lon }] : [])];
+/** The spots with a new one for this name. Without a `spot` the place leaves the map. `isExact` marks a spot where your device was, and not one you chose on the map. */
+export const withSpot = (spots, name, spot) => [...spots.filter((one) => !isSamePlace(one.name, name)), ...(spot ? [{ name, lat: spot.lat, lon: spot.lon, ...(spot.isExact && { isExact: true }) }] : [])];
 
 /** The spots after pages got the name `to`. When it has none, it takes the spot of the first old name that has one. The old names keep theirs, for when you write them again. */
 export function inheritSpot(spots, from, to) {
   const spotOf = (name) => spots.find((spot) => isSamePlace(spot.name, name));
   const old = from.map(spotOf).find(Boolean);
   return old && !spotOf(to) ? withSpot(spots, to, old) : spots;
+}
+
+// ---------- where you are ----------
+
+const EARTH = 6_371_000; // meters from the middle to the ground
+const NEAR = 150; // meters. Closer than this, you are at the place
+const MAX_ROUGH = 250; // meters. A position that can be more wrong than this says too little
+export const isRough = (here) => here.accuracy > MAX_ROUGH;
+
+function metersBetween(a, b) {
+  const [latA, latB, lon] = [a.lat, b.lat, b.lon - a.lon].map((degrees) => (degrees * Math.PI) / 180);
+  return 2 * EARTH * Math.asin(Math.sqrt(Math.sin((latB - latA) / 2) ** 2 + Math.cos(latA) * Math.cos(latB) * Math.sin(lon / 2) ** 2));
+}
+/** The place where you are, or null. Only exact spots count: the spot of a city is its middle. */
+export function placeNear(places, here) {
+  const [first] = places.filter((place) => place.spot?.isExact).map((place) => ({ place, far: metersBetween(place.spot, here) })).sort((a, b) => a.far - b.far);
+  return first && first.far <= Math.max(NEAR, here.accuracy) ? first.place : null;
+}
+/** The spots after you said that this place is where you are. An exact spot that is there already stays. */
+export const withHere = (spots, name, here) => (spots.some((spot) => spot.isExact && isSamePlace(spot.name, name)) ? spots : withSpot(spots, name, { ...here, isExact: true }));
+
+/** One line with the address from an answer of OpenStreetMap, or an empty text when it has none. */
+export function readAddress({ address = {} }) {
+  const { house_number: number, road, suburb, city, town, village, hamlet, state, postcode } = address;
+  const parts = [[number, road], [suburb], [city ?? town ?? village ?? hamlet], [state, postcode]].map((part) => part.filter(Boolean).join(' ')).filter(Boolean);
+  return parts.filter((part, i) => !parts[i + 1]?.startsWith(part)).join(', '); // the city of New York is in the state of New York
 }
 
 // ---------- addresses ----------

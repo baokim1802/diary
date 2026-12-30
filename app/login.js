@@ -6,7 +6,7 @@ import { makeCode, readCode, showCode } from './lock.js';
 import { MIN_WORD } from './rules.js';
 import { HTTP, isOffline } from './supa.js';
 import { esc } from './text.js';
-import { field, wordField } from './ui.js';
+import { diaryTitle, field, wordField } from './ui.js';
 
 const LINK_TYPES = ['invite', 'recovery'];
 const SETUP = 'setup'; // the part of a link that has the address of the database
@@ -52,7 +52,7 @@ async function chooseConnection(link) {
   if (data.connection.load()) return; // a link never changes the address of a device that has one
   const sent = readSetup(link);
   if (sent) return data.connection.save(sent);
-  await form(`<h1>My Diary</h1><p>This device does not know your diary yet. On a device you already use, choose <b>Settings → Add a device</b> and paste the link here. For the first device, fill in both fields: they are in Supabase under Project Settings.</p><form>
+  await form(`<h1>${diaryTitle(data.title())}</h1><p>This device does not know your diary yet. On a device you already use, choose <b>Settings → Add a device</b> and paste the link here. For the first device, fill in both fields: they are in Supabase under Project Settings.</p><form>
     ${field('Link, or Project URL', 'url', { type: 'url', required: true, attrs: 'placeholder="https://….supabase.co" autocomplete="off"' })}
     ${field('Publishable key', 'key', { attrs: 'placeholder="sb_publishable_…" autocomplete="off"', hint: 'Leave this empty when you paste a link' })}
     <button class="btn primary">Continue</button></form>`, (values) => {
@@ -70,7 +70,7 @@ const choosePassword = () => form(`<h1>Choose a password</h1><p>Signed in as ${e
   <button class="btn primary">Save</button></form>`, (values) => data.db.setPassword(values.get('password')));
 
 function signIn(notice) {
-  const done = form(`<h1>My Diary</h1><form>
+  const done = form(`<h1>${diaryTitle(data.title())}</h1><form>
     ${field('Email', 'email', { type: 'email', required: true, attrs: 'autocomplete="email"' })}
     ${field('Password', 'password', { type: 'password', required: true, attrs: 'autocomplete="current-password"' })}
     <button class="btn primary">Sign in</button></form><button class="link" id="forgot">Forgot password?</button>`, async (values) => {
@@ -117,7 +117,9 @@ export function codeFrom(text) {
 }
 
 const passcodeFields = () => wordField('Passcode for this device', 'passcode', `At least ${MIN_WORD} letters or digits, and not your New Year word. The diary asks for it each time it opens here`) + wordField('The same passcode again', 'again');
-function passcodeFrom(values) {
+/** The fields that choose a passcode with the diary code. */
+export const newPasscodeFields = () => codeField('Diary code', 'Small letters are fine, and you can leave out the lines') + passcodeFields();
+export function passcodeFrom(values) {
   const passcode = values.get('passcode');
   if (passcode !== values.get('again')) throw new Error('The two passcodes are not the same.');
   return passcode;
@@ -126,7 +128,7 @@ function passcodeFrom(values) {
 /** Opens the diary with the diary code and chooses a passcode: on a new device, or when the passcode is forgotten. */
 function typeCode(isForgotten) {
   const done = form(`<h1>${isForgotten ? 'A new passcode' : 'Open your diary here'}</h1><p>Type your diary code, and choose a passcode for this device. After that, the passcode is enough here.</p><form>
-    ${codeField('Diary code', 'Small letters are fine, and you can leave out the lines')}${passcodeFields()}
+    ${newPasscodeFields()}
     <button class="btn primary">Open my diary</button></form>${isForgotten ? '<button class="link" id="back">Back</button>' : ''}`, (values) => data.openDiary(codeFrom(values.get('code')), passcodeFrom(values)));
   document.getElementById('back')?.addEventListener('click', () => location.reload());
   return done;
@@ -134,7 +136,7 @@ function typeCode(isForgotten) {
 
 /** Asks for the passcode. Resolves to false when it is forgotten. */
 function typePasscode() {
-  const opened = form(`<h1>My Diary</h1><form>${wordField('Passcode', 'passcode')}<button class="btn primary">Open</button></form><button class="link" id="forgot">I forgot the passcode</button>`, async (values) => {
+  const opened = form(`<h1>${diaryTitle(data.title())}</h1><form>${wordField('Passcode', 'passcode')}<button class="btn primary">Open</button></form><button class="link" id="forgot">I forgot the passcode</button>`, async (values) => {
     await data.openWithPasscode(values.get('passcode'));
     return true;
   });

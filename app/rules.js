@@ -18,8 +18,14 @@ export const isSecret = (page) => page.year !== null;
 export const YEAR = { MIN: 1900, MAX: 2100 };
 export const MIN_WORD = 6; // letters or digits in the secret word and in the passcode
 
+/** The title of the diary until you choose another one, and the short one that a phone always shows. */
+export const TITLE = { DEFAULT: 'My Diary', PHONE: 'Diary', MAX_LETTERS: 30 };
+
 /** The themes. The pictures of a theme start with its name. */
 export const LOOK = { ROSE: 'rose', CAPYBARA: 'capybara', RACCOON: 'raccoon', RED_PANDA: 'red-panda' };
+
+/** The fonts for titles, buttons and what you write. fonts.css has a rule for each. */
+export const FONT = { GARAMOND: 'garamond', LORA: 'lora', PLAYFAIR: 'playfair', NUNITO: 'nunito', QUICKSAND: 'quicksand', PATRICK_HAND: 'patrick-hand', MALI: 'mali', DANCING_SCRIPT: 'dancing-script' };
 
 /** The lists beside a page on a wide screen: with titles, or narrow. The page takes the rest of the screen. */
 export const VIEW = { LISTS: 'lists', FULL: 'full' };

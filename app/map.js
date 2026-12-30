@@ -3,8 +3,8 @@
 import * as data from './data.js';
 import { yearOf } from './dates.js';
 import { addressLine, row } from './pages.js';
-import { MAX_ADDRESS, MAX_PLACE, WORLD, citiesLike, citiesNamed, groupPins, inheritAddress, inheritSpot, isSamePlace, placesOf, readCities, realFirst, toMap, toSpot, withAddress, withSpot } from './places.js';
-import { esc, find } from './text.js';
+import { MAX_ADDRESS, MAX_PLACE, WORLD, citiesLike, citiesNamed, groupPins, inheritAddress, inheritSpot, isSamePlace, readCities, realFirst, toMap, toSpot, withAddress, withSpot } from './places.js';
+import { esc } from './text.js';
 import { closeSheet, empty, field, openSheet, plural, toast } from './ui.js';
 
 const MAX_ZOOM = 20; // pixels for one step of the map: close enough to tell two neighbouring towns apart
@@ -33,7 +33,7 @@ let afterDraw = () => {};
 
 const $ = (selector) => document.querySelector(selector);
 const box = () => $('.world');
-const places = () => placesOf(data.dated(), data.settings.places);
+const { places } = data;
 const named = (list, name) => list.find((place) => isSamePlace(place.name, name));
 async function loadCities() {
   cities ??= readCities(await import('./cities.js'));
@@ -79,7 +79,7 @@ function list() {
   const all = places();
   const open = chosen && named(all, chosen);
   if (open) return onePlace(open);
-  if (!all.length) return empty('No places yet. Write a place in “Title or place” of a page.');
+  if (!all.length) return empty('No places yet. Write one in “Location” of a page.');
   const { ofPlace } = data.book();
   const shown = realFirst(together ? all.filter((place) => together.some((name) => isSamePlace(name, place.name))) : all, ofPlace);
   const [onMap, offMap] = [shown.filter((place) => place.spot), shown.filter((place) => !place.spot)];
@@ -294,19 +294,6 @@ async function saveAddress(name, address) {
   toast(address ? `The address of ${name} is saved.` : `${name} has no address any more.`);
 }
 
-/** The list you choose from while you write. */
-function pickSheet() {
-  openSheet('My places', `${field('Find a place', 'find-place', { type: 'search', attrs: 'autocomplete="off"' })}<div class="pick-from"></div>`);
-  showPlaces('');
-}
-/** The places for what you typed in the list. The ones you wrote from most come first. */
-export function showPlaces(typed) {
-  const { ofPlace } = data.book();
-  const wanted = typed.trim();
-  $('.pick-from').innerHTML = places().filter(({ name }) => find(`${name} ${ofPlace(name)}`, wanted))
-    .map(({ name, pages }) => `<button data-do="use-place" data-name="${esc(name)}"><b>${esc(name)}</b><small>${pages.length}</small><small>${esc(ofPlace(name)) || 'No address'}</small></button>`).join('') || empty(wanted ? 'No place with this name.' : 'No places yet. Write one in “Title or place”.');
-}
-
 // ---------- what buttons do ----------
 
 export const actions = {
@@ -331,7 +318,6 @@ export const actions = {
   'remove-spot': ({ name }) => saveSpot(name, null),
   'edit-address': ({ name }) => addressSheet(name),
   'remove-address': ({ name }) => saveAddress(name, ''),
-  'pick-place': pickSheet,
   'pick-spot'({ name }) { picking = name; closeSheet(); drawMap(); box().scrollIntoView({ block: 'nearest' }); },
   'stop-picking'() { picking = null; drawMap(); },
 };

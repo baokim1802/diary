@@ -5,16 +5,19 @@ A diary for the web and iPhone that only you can read. Every page and photo is l
 
 - **Home:** what you wrote on this day in other years (or on the days around it), as many of your latest pages as fit, a button for a random page, and a garden with a flower for each year: the stem is longer when you wrote more pages
 - **Diary:** like a notebook: decades that fold, the years and months in them, the pages of a month, and the page you read. The page fills the screen beside the lists, and two buttons on it make the lists narrow or wide. A month or a year opens at the page you read there last on this device, or at its first page
-- **Calendar:** a month at a glance. Each day you wrote is a small card with a photo or the first words, and the place below it. Press an empty day to write for it
-- **Map:** a flower on each place you wrote from, larger when it has more pages. Press one to see its pages. A place is the title of a page, when it is short. **Find places on the map** looks the names up in a list of cities, and for a small town you press the spot yourself. The list has the places on the map first, the ones you wrote from most at the top, and the ones without a spot below. It shows the address of each place, and it also corrects a name on all of its pages at once, such as ĐL to Đà Lạt. No map service is used: the map and the cities are files of the app, and your places are locked like your pages
-- **Address:** you type the address of a place once. The next page with the same place has it already, and all old pages from there show it too. **My places** in Write is a list to choose from. You can still type another address for one page. To change the address of a place on all of its pages, open the place in **Map**. Addresses are locked like your pages and only leave your device when you press **Open in Google Maps**
+- **Calendar:** a month at a glance. Each day you wrote is a small card: the weather and the mood below the number, a pale photo or the first words, and the place in the corner. Press an empty day to write for it
+- **Map:** a flower on each place you wrote from, larger when it has more pages. Press one to see its pages. A place is what you write in **Location**. **Find places on the map** looks the names up in a list of cities, and for a small town you press the spot yourself. The list has the places on the map first, the ones you wrote from most at the top, and the ones without a spot below. It shows the address of each place, and it also corrects a name on all of its pages at once, such as ĐL to Đà Lạt. No map service is used: the map and the cities are files of the app, and your places are locked like your pages
+- **Location:** a new page starts with the place you wrote from last. The field opens a list of your places, and you can type a new one. **Use my location** finds the place you are at. The first time at a place you choose its name, and after you save, the diary knows the spot. Once you allowed it, a page for today looks by itself. Your position is compared with your places on the device. When you press the button and the address is not known, [OpenStreetMap](https://www.openstreetmap.org/copyright) is asked for it, and you can correct what it finds. The spot is locked like your pages; **Take it off the map** in Map forgets it
+- **Address:** you type the address of a place once. The next page with the same place has it already, and all old pages from there show it too. You can still type another address for one page. To change the address of a place on all of its pages, open the place in **Map**. Addresses are locked like your pages and only leave your device when you press **Open in Google Maps**
 - **Search:** without accents "mua" finds mưa, mùa and mua. With accents "mưa" finds only mưa
 - **Photos:** press one to see it large. Drag its corner to change its size on the page
-- **Write:** title or place, address, weather, mood, photos, and favorites. What you type is kept on the device at once, also without internet, until you press Save
+- **Write:** location, address, weather, mood, photos, and favorites. What you type is kept on the device at once, also without internet, until you press Save
 - **Words and Fix dictation:** a list of names and words that dictation gets wrong, and a button that corrects the text with it. You see each change before you use it
 - **Letters to yourself:** a page can have a day that is still to come. It stays out of "Latest pages" until then
 - **New Year:** a category of its own for the page you write once a year, one envelope for each year. It opens only with a secret word, and its pages are never in the calendar, the search or the other lists. You find it below the years in **Diary**. Old ones get there with the import, while New Year is open
 - **Themes:** Roses, Capy (two capybaras and a black cat), Roony the raccoon or Red the red panda, each with day and evening colors. Choose one in **Settings**; each device keeps its own choice
+- **Fonts:** eight fonts for the titles, the buttons and what you write, from EB Garamond to handwriting. All of them have the Vietnamese letters. Choose one in **Settings**; each device keeps its own choice
+- **Title:** change "My Diary" to your own title in **Settings**. It is kept only on that device. A phone always says "Diary"
 - **Import from OneNote**, and a backup file
 
 ## How the lock works
@@ -23,7 +26,8 @@ A diary for the web and iPhone that only you can read. Every page and photo is l
 - The code is shown once. It is never sent or saved. Supabase has the key only in a form that the code opens.
 - A new device needs three things: the address of the database, your sign-in, and the diary code. Then you choose a **passcode** for that device.
 - The device keeps the key only locked with the passcode. It asks for the passcode each time you open or refresh the page, and after 15 minutes without a touch. Text you did not save yet stays on the device, locked.
-- The passcode is never sent or saved. If you forget it, choose **I forgot the passcode** and type your diary code. Each device has its own, and it should not be your New Year word.
+- The passcode is never sent or saved. To change it, choose **Settings → New passcode**. If you forget it, choose **I forgot the passcode**. Both ask for your diary code. Each device has its own, and it should not be your New Year word.
+- The title of the diary is not locked on the device, because the passcode page shows it. It is never sent.
 - **If you lose the code and all your devices, nobody can open the diary.** Keep the code in two places.
 - **New Year pages have a second lock**, with a key that your secret word opens. No device keeps that key: New Year closes when you press Close, when you reload the page, and after 5 minutes without a touch.
 - If you forget the secret word, choose **I forgot the word** and type your diary code. So the diary code opens everything: don't keep it where somebody else can find it.
@@ -36,6 +40,7 @@ they were saved. The lock does not protect against:
 - someone who can **change** the code in your GitHub account: a changed app could read the diary the next time you open it. Turn on two-step sign-in there
 - another website on the same address. All sites under `<you>.github.io` share one storage in the browser, so their code could reach the locked diary on your device, and read it while it is open. A free GitHub organization gives the diary its own address
 - a lost device where the diary was open. It closes after 15 minutes, but from then on only the passcode protects it. Changing the diary code does not change that
+- your position, when you press **Use my location** at a place whose address is not known. OpenStreetMap gets it, with the address of your website, but no words from the diary. Nothing is sent when the diary looks by itself
 - text you send with **Fix dictation**, which is read by the service that corrects it (below)
 
 ## Set it up
@@ -102,6 +107,8 @@ app/                  the website
   fix.js              Fix dictation
   pages.js, app.js    the screens, and what the buttons do
   style.css           the design and the Roses theme; themes.css has the animal themes
+  fonts.css           the fonts, and which one each choice in Settings uses
+  where.js            the Location field: the list of places, and where you are now
   map.js, places.js   the map, and the names and addresses of places; world.js and cities.js are its outlines and cities
 supabase/schema.sql   tables and privacy rules; safe to run again
 scripts/build.js      builds dist/

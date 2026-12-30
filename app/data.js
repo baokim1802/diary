@@ -1,11 +1,11 @@
 // Your diary: opens it, keeps it in step with the database, and saves changes.
 // The database and this device only ever store the locked form. The open pages are in memory, in `pages`.
-import { BUCKET, TABLE, emptyPage, isSecret } from './rules.js';
+import { BUCKET, TABLE, TITLE, emptyPage, isSecret } from './rules.js';
 import { addDays, monthKey, today, yearDay, yearOf } from './dates.js';
 import { prepare } from './files.js';
 import * as lockbox from './lock.js';
 import { OPENS } from './lock.js';
-import { addressBook, addressesIn } from './places.js';
+import { addressBook, addressesIn, hasPlace, placesOf } from './places.js';
 import * as store from './store.js';
 import { HTTP, createClient, isOffline } from './supa.js';
 import { fileMark } from './text.js';
@@ -16,6 +16,7 @@ const SETTINGS_ID = 'settings'; // what the settings are locked under, in place 
 const RECENT_ID = 'recent'; // the same for the pages you read last
 const SESSION_KEY = 'diary:session';
 const CONNECTION_KEY = 'diary:connection';
+const TITLE_KEY = 'diary:title';
 const AROUND_DAYS = 3;
 const SAVE_AT_ONCE = 4; // pages that are changed at the same time
 
@@ -24,6 +25,10 @@ const kept = (name) => ({
   save: (value) => (value ? localStorage.setItem(name, JSON.stringify(value)) : localStorage.removeItem(name)),
 });
 export const connection = kept(CONNECTION_KEY);
+const keptTitle = kept(TITLE_KEY); // only on this device, and not locked, because the passcode page shows it too
+export const title = () => keptTitle.load() ?? TITLE.DEFAULT;
+/** Saves the title. An empty one brings back the first title. */
+export const saveTitle = keptTitle.save;
 
 export let db;
 let key;
@@ -31,7 +36,7 @@ export const pages = new Map(); // id -> { id, version, ...page }. New Year page
 const sealed = new Map(); // id -> { id, version, sealed, originId }: New Year pages as they are while closed
 let secretKey = null; // the key of the New Year pages, only while they are open
 export const newYear = new Map(); // id -> { id, version, ...page }, empty while they are closed
-// words: [{ word, heard }], places: [{ name, lat, lon }], addresses: [{ name, address }], or null until the first ones are saved, newYear: its key, locked with the secret word
+// words: [{ word, heard }], places: [{ name, lat, lon, isExact }], addresses: [{ name, address }], or null until the first ones are saved, newYear: its key, locked with the secret word
 export let settings = { words: [], places: [], addresses: null, helperKey: '', newYear: null };
 let settingsVersion = 0; // 0 while nothing is saved yet
 let recent = []; // the id of the page you read last in each month, the newest first. Only on this device
@@ -58,6 +63,11 @@ async function keepKey(locked, passcode) {
 }
 
 const loadVault = async () => (await db.select(TABLE.VAULT, `${mine()}&order=user_id`))[0] ?? null;
+/** Removes everything this device keeps of a diary. */
+async function clearDevice() {
+  await store.clear();
+  keptTitle.save(null);
+}
 /** True when this account has a diary already, so the device needs its code. */
 export async function hasDiary() {
   if (await loadVault()) return true;
@@ -68,7 +78,7 @@ export async function hasDiary() {
 export async function createDiary(code, passcode) {
   const vault = await lockbox.createVault(code);
   await db.insert(TABLE.VAULT, vault);
-  await store.clear(); // the new key opens nothing that was here before
+  await clearDevice(); // the new key opens nothing that was here before
   await keepKey(await lockbox.lockForDevice(vault, code, passcode), passcode);
 }
 /** Opens the diary with the diary code, and chooses the passcode of this device. Drafts that are here stay. */
@@ -77,7 +87,7 @@ export async function openDiary(code, passcode) {
   let locked;
   try { locked = await lockbox.lockForDevice(vault, code, passcode); } catch { throw new Error('This code does not open the diary. Check each letter and try again.'); }
   // One account per device: what another account left is removed first.
-  if (!(await store.ids(BOX.KEYS)).includes(db.user.id)) await store.clear();
+  if (!(await store.ids(BOX.KEYS)).includes(db.user.id)) await clearDevice();
   await keepKey(locked, passcode);
 }
 /** Locks the diary key with a new code. The old code stops working for new devices. */
@@ -91,7 +101,7 @@ export async function replaceCode(oldCode, newCode) {
 
 /** Removes the diary from this device. It stays in the database. */
 export async function forgetDevice() {
-  await store.clear();
+  await clearDevice();
   await db.signOut();
 }
 
@@ -377,6 +387,13 @@ export const undated = () => [...pages.values()].filter((page) => !page.date).so
 export const inMonth = (month) => dated().filter((page) => monthKey(page.date) === month);
 export const inYear = (year) => dated().filter((page) => page.date.startsWith(year));
 
+/** The places you wrote from, the ones with most pages first. */
+export const places = () => placesOf(dated(), settings.places);
+/** Where the last page up to this day was written, or an empty text. With several pages on one day it is the one you had open last. */
+export function lastPlace(day) {
+  const before = past().filter((page) => page.date <= day && hasPlace(page));
+  return lastRead(before.filter((page) => page.date === before.at(-1).date))?.title ?? '';
+}
 /** The address of each place. Until the first ones are saved, they are the ones on your pages. */
 export const addresses = () => settings.addresses ?? addressesIn(dated());
 export const book = () => addressBook(addresses());

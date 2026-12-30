@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <!-- Only the app's own files run here, and the page can only talk to Supabase and the dictation helper. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; media-src blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.supabase.co https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+  <!-- Only the app's own files run here, and the page can only talk to Supabase, the dictation helper, and OpenStreetMap for an address. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; media-src blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.supabase.co https://api.anthropic.com https://nominatim.openstreetmap.org; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex">
   <title>My Diary</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="My Diary">
+  <meta name="apple-mobile-web-app-title" content="Diary">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f4dcd9">
   <link rel="manifest" href="manifest.webmanifest">
@@ -31,7 +31,7 @@
   <dialog id="sheet"></dialog>
   <dialog id="ask"></dialog>
   <dialog id="photo" aria-label="Photo"></dialog>
-  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

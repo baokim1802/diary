@@ -3,15 +3,16 @@ import * as data from './data.js';
 import { importFolder, saveBackup } from './move.js';
 import { compare, CHANGE, fixDictation } from './fix.js';
 import { isDay, today } from './dates.js';
-import { codeFrom, openDevice, setupLink } from './login.js';
+import { codeFrom, newPasscodeFields, openDevice, passcodeFrom, setupLink } from './login.js';
 import { makeCode, showCode } from './lock.js';
 import * as map from './map.js';
 import * as pages from './pages.js';
-import { hasPlace, tidy, withAddress } from './places.js';
-import { LOOK, VIEW, emptyPage, isSecret, isSound } from './rules.js';
+import { hasPlace, isRough, isSamePlace, placeNear, tidy, withAddress, withHere } from './places.js';
+import { FONT, LOOK, TITLE, VIEW, emptyPage, isSecret, isSound } from './rules.js';
 import { HTTP, isOffline } from './supa.js';
 import { esc, fromWriting, toWriting } from './text.js';
-import { ask, closeSheet, field, hideToast, openSheet, plural, toast } from './ui.js';
+import { ask, closeSheet, diaryTitle, field, hideToast, openSheet, plural, toast } from './ui.js';
+import * as where from './where.js';
 
 const DRAFT_MS = 400; // how long after the last letter the draft is kept
 const SEARCH_MS = 200;
@@ -23,6 +24,8 @@ const THEME_KEY = 'diary:theme';
 const THEMES = [['', 'Like my device'], ['light', 'Day'], ['dark', 'Evening']];
 const LOOK_KEY = 'diary:look';
 const LOOKS = [[LOOK.ROSE, 'Roses', 'rose-mini.webp'], [LOOK.CAPYBARA, 'Capy', 'capybara-face.svg'], [LOOK.RACCOON, 'Roony', 'raccoon-face.svg'], [LOOK.RED_PANDA, 'Red', 'red-panda-face.svg']];
+const FONT_KEY = 'diary:font';
+const FONTS = [[FONT.GARAMOND, 'Garamond'], [FONT.LORA, 'Lora'], [FONT.PLAYFAIR, 'Playfair'], [FONT.NUNITO, 'Nunito'], [FONT.QUICKSAND, 'Quicksand'], [FONT.PATRICK_HAND, 'Patrick'], [FONT.MALI, 'Mali'], [FONT.DANCING_SCRIPT, 'Dancing']];
 const VIEW_KEY = 'diary:view';
 // The pictures in the corner: <theme>-scene-<name>.svg
 const SCENES = {
@@ -49,7 +52,8 @@ const pathOf = (page) => `${isSecret(page) ? PLACE.NEW_YEAR : PLACE.PAGE}/${page
 const chosenView = () => (localStorage.getItem(VIEW_KEY) === VIEW.FULL ? VIEW.FULL : VIEW.LISTS);
 const go = (path) => { if (location.hash === `#/${path}`) show(); else location.hash = `#/${path}`; };
 
-let writing = null; // the page that is being written: { page, version, beforeFix }
+// The page that is being written: { page, version, beforeFix, usual, here }. `usual` is the place that the app filled in by itself, and `here` is your position after you pressed Use my location.
+let writing = null;
 
 async function show() {
   const { place, id, params } = address();
@@ -83,7 +87,13 @@ async function show() {
   if (place === PLACE.MAP) await map.start(showFiles);
 }
 
+function showTitle() {
+  document.title = data.title();
+  $('#name').innerHTML = diaryTitle(data.title());
+}
+
 const chosenLook = () => { const saved = localStorage.getItem(LOOK_KEY); return Object.values(LOOK).includes(saved) ? saved : LOOK.ROSE; };
+const chosenFont = () => { const saved = localStorage.getItem(FONT_KEY); return Object.values(FONT).includes(saved) ? saved : FONT.GARAMOND; };
 
 /** Puts one of the pictures of the theme in the corner. */
 function showScene() {
@@ -160,6 +170,13 @@ function fitLatest() {
   const { bottom } = box.getBoundingClientRect();
   const isCut = rows.map((el) => el.getBoundingClientRect().bottom > bottom + 1);
   rows.forEach((el, i) => { el.hidden = isCut[i]; });
+}
+
+/** Fits the page again after the window or the letters changed their size. */
+function refit() {
+  offerMore();
+  fitLatest();
+  if ($('textarea')) grow();
 }
 
 // ---------- photos ----------
@@ -252,16 +269,68 @@ function followPlace(isChosen) {
   placeBefore = title;
   noteAddress();
 }
-const noteAddress = () => { $('#address-note').textContent = pages.addressNote($('#f-title').value.trim(), typedAddress()); };
-/** The first address that you write for a place is kept with the place. */
-async function keepAddress(page) {
-  const list = data.addresses();
+const noteAddress = () => { $('#address-note').textContent = pages.addressNote(writing.page, $('#f-title').value.trim(), typedAddress()); };
+/** Puts a place in the form, with its address. */
+function putPlace(name) {
+  $('#f-title').value = name;
+  followPlace(true);
+}
+const noteWhere = (text) => { $('#where-note').textContent = text; };
+/**
+ * Puts the place where you are in the form. When you did not ask for it, it only replaces the place that the app filled in.
+ * At a new spot you choose the name, and the spot is kept with it when you save.
+ */
+async function findWhere(isAsked) {
+  const { page } = writing;
+  const here = await where.locate();
+  if (writing?.page !== page || !editor()) return; // you went on in the meantime
+  const isUsual = $('#f-title').value.trim() === writing.usual;
+  if (isRough(here)) {
+    if (isAsked) throw new Error('Your device knows only roughly where you are. Choose the location from the list.');
+    return;
+  }
+  if (!isAsked && !isUsual) return;
+  const near = placeNear(data.places(), here);
+  const isExact = (name) => data.settings.places.some((spot) => spot.isExact && isSamePlace(spot.name, name));
+  if (near) putPlace(near.name);
+  // You choose the name of a new spot yourself. The last place also goes when it is known exactly, because you are not there.
+  else if (isUsual && (isAsked || isExact(writing.usual))) putPlace('');
+  if (!isAsked) {
+    if (near) writing.usual = near.name;
+    return;
+  }
+  const name = $('#f-title').value.trim();
+  const isElsewhere = !near && isExact(name);
+  writing.here = near || isElsewhere ? null : { lat: here.lat, lon: here.lon };
+  changed();
+  const found = near ? `You are at ${near.name}.` : isElsewhere ? `The diary knows another spot for ${name}. To give it this one, take ${name} off the map in Map first.`
+    : 'This is a new spot. Choose the location or type a new one. After you save, the diary knows it when you are here again.';
+  noteWhere(found);
+  if (!typedAddress()) await fillAddress(here, found);
+}
+/** Puts the address of your position in the form, for you to check. `note` is the text that stands there already. */
+async function fillAddress(here, note) {
+  const { page } = writing;
+  let address = '';
+  try { address = await where.addressAt(here); } catch (err) { console.error(err); }
+  if (writing?.page !== page || !editor() || typedAddress()) return; // you went on, or typed it yourself
+  if (!address) return noteWhere(`${note} The address could not be found, so type it yourself.`);
+  $('#f-address').value = address;
+  noteAddress();
+  noteWhere(`${note} The address is from © OpenStreetMap: check it, and correct it if it is wrong.`);
+  changed();
+}
+/** Keeps with the place what is new: the first address that you write for it, and where it is. */
+async function keepPlace({ page, here }) {
+  if (isSecret(page)) return;
   const isNew = page.address && hasPlace(page) && !data.book().ofPlace(page.title);
-  const next = isNew ? withAddress(list, page.title, page.address) : list;
-  if (next !== data.settings.addresses) await data.saveSettings({ addresses: next });
+  const addresses = isNew ? withAddress(data.addresses(), page.title, page.address) : data.addresses();
+  const places = here && hasPlace(page) ? withHere(data.settings.places, tidy(page.title), here) : data.settings.places;
+  if (addresses !== data.settings.addresses || places !== data.settings.places) await data.saveSettings({ addresses, places });
   if (isNew) page.address = '';
 }
-const isEmpty = (page) => !page.text && !page.title && !page.address && !page.files.length;
+/** True when you wrote nothing yourself. */
+const isEmpty = ({ page, usual }) => !page.text && (!page.title || page.title === usual) && !page.address && !page.files.length;
 
 async function startWriting(id, params) {
   const year = Number(params.get('new-year')) || null;
@@ -271,8 +340,10 @@ async function startWriting(id, params) {
   }
   if (!id) { // a new page gets its id now, so a draft can be found again
     const asked = params.get('date');
-    const page = { id: crypto.randomUUID(), ...emptyPage(isDay(asked) ? asked : today()), year };
-    writing = { page, version: 0 };
+    const day = isDay(asked) ? asked : today();
+    const usual = year ? '' : data.lastPlace(day);
+    const page = { id: crypto.randomUUID(), ...emptyPage(day), title: usual, year };
+    writing = { page, version: 0, usual };
     history.replaceState(null, '', `#/${PLACE.WRITE}/${page.id}`);
   } else if (writing?.page.id !== id) {
     const saved = data.pageOf(id);
@@ -284,7 +355,11 @@ async function startWriting(id, params) {
   main().innerHTML = pages.write(writing);
   placeBefore = writing.page.title;
   grow();
-  if (!id) $('textarea').focus();
+  if (!id) {
+    $('textarea').focus();
+    // A page for another day was not written here. When finding you fails, the last place stays.
+    if (!year && writing.page.date === today() && await where.mayLocate()) findWhere(false).catch((err) => console.error(err));
+  }
   return true;
 }
 
@@ -302,7 +377,7 @@ async function keepDraft() {
   clearTimeout(draftTimer);
   if (!writing || !editor()) return;
   readForm();
-  if (isEmpty(writing.page) && !writing.version) return;
+  if (isEmpty(writing) && !writing.version) return;
   await data.keepDraft(writing);
   if ($('#saved')) $('#saved').textContent = 'Kept on this device';
 }
@@ -330,10 +405,10 @@ async function saveCopy(page) {
 async function save() {
   await keepDraft(); // it stays on this device if anything below goes wrong
   const { page, version } = writing;
-  if (isEmpty(page)) throw new Error('Write something first.');
+  if (isEmpty(writing)) throw new Error('Write something first.');
   const gone = (data.pageOf(page.id)?.files ?? []).filter((old) => !page.files.some((f) => f.id === old.id));
   await data.sendFiles(newFiles(page));
-  if (!isSecret(page)) await keepAddress(page);
+  await keepPlace(writing);
   let saved;
   try {
     saved = await data.savePage(page, version);
@@ -375,17 +450,21 @@ function setText(text) { $('textarea').value = text; grow(); changed(); }
 
 // ---------- settings ----------
 
-const settingsSheet = () => openSheet('Settings', `
-  <h3>Theme</h3><div class="row looks">${LOOKS.map(([id, name, picture]) => `<label class="chip"><input type="radio" name="look" value="${id}" ${id === chosenLook() ? 'checked' : ''}><img src="${picture}" alt="">${name}</label>`).join('')}</div>
-  <h3>Colors</h3><div class="row">${THEMES.map(([id, name]) => `<label class="chip"><input type="radio" name="theme" value="${id}" ${id === (localStorage.getItem(THEME_KEY) ?? '') ? 'checked' : ''}>${name}</label>`).join('')}</div>
-  <h3>Old diary and backup</h3><p>Choose the folder with your exported OneNote pages, or an unpacked backup. You see what will be added first. Pages that are here already are skipped.</p>
-  <div class="row"><label class="btn">Import a folder<input type="file" id="import-folder" webkitdirectory hidden></label><button class="btn" data-do="backup">Save a backup</button></div>
-  <small>A backup is not locked: everyone who has the file can read it. Your New Year pages are in it only while New Year is open.</small>
-  <h3>Dictation helper</h3><p>${data.settings.helperKey ? 'Ready to use.' : 'Not set up yet.'} <button class="link" data-do="helper">${data.settings.helperKey ? 'Change the key' : 'Set it up'}</button></p>
-  <h3>Devices</h3><p>On a new device you need the link below, your sign-in, and your diary code.</p>
-  <div class="row"><button class="btn" data-do="copy-link">Add a device</button><button class="btn" data-do="new-code">Make a new code</button></div>
-  <h3>This device</h3><p>Signed in as ${esc(data.db.user.email)}. The diary closes when you close or refresh the page, and after ${LOCK_AFTER_MS / 60_000} minutes without a touch. To change the passcode, refresh the page and choose <b>I forgot the passcode</b>.</p><p>Signing out removes the diary from this device. To open it here again you need the diary code.</p>
-  <button class="btn" data-do="sign-out">Sign out</button>`);
+const settingsPart = (name, inner) => `<section><h3>${name}</h3><div class="row">${inner}</div></section>`;
+const settingsSheet = () => openSheet('Settings', `<div class="settings">
+  <form data-form="title">${field('Title', 'diary-title', { value: data.title(), attrs: `maxlength="${TITLE.MAX_LETTERS}" placeholder="${TITLE.DEFAULT}" autocomplete="off"` })}<button class="btn">Save</button></form>
+  <section><h3>Theme</h3><div class="row looks">${LOOKS.map(([id, name, picture]) => `<label class="chip"><input type="radio" name="look" value="${id}" ${id === chosenLook() ? 'checked' : ''}><img src="${picture}" alt="">${name}</label>`).join('')}</div></section>
+  ${settingsPart('Colors', THEMES.map(([id, name]) => `<label class="chip"><input type="radio" name="theme" value="${id}" ${id === (localStorage.getItem(THEME_KEY) ?? '') ? 'checked' : ''}>${name}</label>`).join(''))}
+  <section><h3>Font</h3><div class="row fonts">${FONTS.map(([id, name]) => `<label class="chip ${id}"><input type="radio" name="font" value="${id}" ${id === chosenFont() ? 'checked' : ''}>${name}</label>`).join('')}</div></section>
+  ${settingsPart('Import and backup', '<button class="btn" data-do="import">Import a folder</button><button class="btn" data-do="backup">Save a backup</button>')}
+  ${settingsPart('Dictation helper', `<button class="btn" data-do="helper">${data.settings.helperKey ? 'Change the key' : 'Set it up'}</button>`)}
+  ${settingsPart('Devices', '<button class="btn" data-do="copy-link">Add a device</button><button class="btn" data-do="new-code">New diary code</button>')}
+  ${settingsPart(`This device: ${esc(data.db.user.email)}`, '<button class="btn" data-do="new-passcode">New passcode</button><button class="btn" data-do="sign-out">Sign out</button>')}</div>`);
+
+const importSheet = () => openSheet('Import', `<p>Choose the folder with your exported OneNote pages, or an unpacked backup. You see what will be added first.</p>
+  <footer><label class="btn primary">Choose a folder<input type="file" id="import-folder" webkitdirectory hidden></label></footer>`);
+
+const passcodeSheet = () => openSheet('A new passcode', `<form data-form="new-passcode">${newPasscodeFields()}<footer><button class="btn primary">Save</button></footer></form>`);
 
 const helperSheet = () => openSheet('Dictation helper', `<p>When you press <b>Fix dictation</b>, the text you are writing, or the part you selected, and your list of words are sent to Anthropic, which corrects them. This is the only time text leaves your device unlocked. Nothing is sent by itself.</p>
   <p>You need an API key from <a href="https://platform.claude.com" target="_blank" rel="noopener noreferrer">platform.claude.com</a>. Set a monthly spending limit there. The key is locked like your pages.</p>
@@ -452,7 +531,9 @@ const actions = {
   ...map.actions,
   close: closeSheet,
   settings: settingsSheet,
+  import: importSheet,
   helper: helperSheet,
+  'new-passcode': passcodeSheet,
   'new-code': newCodeSheet,
   view({ view, id }) {
     localStorage.setItem(VIEW_KEY, view);
@@ -488,7 +569,7 @@ const actions = {
   async discard() {
     const { page, version } = writing;
     readForm();
-    if ((writing.isChanged || !isEmpty(page)) && !await ask(version ? 'Undo everything you changed since the last save?' : 'Throw this page away?', version ? 'Undo changes' : 'Throw away', 'Keep it')) return;
+    if ((writing.isChanged || !isEmpty(writing)) && !await ask(version ? 'Undo everything you changed since the last save?' : 'Throw this page away?', version ? 'Undo changes' : 'Throw away', 'Keep it')) return;
     clearTimeout(draftTimer);
     await data.dropCopies(newFiles(page));
     await data.dropDraft(page.id);
@@ -505,12 +586,17 @@ const actions = {
     showFiles();
     changed();
   },
+  'toggle-places'() { if (where.isOpen()) where.closeList(); else where.openList(); },
   'use-place'({ name }) {
-    closeSheet();
-    if (!editor()) return; // you went to another page while the list was open
-    $('#f-title').value = name;
-    followPlace(true);
+    where.closeList();
+    putPlace(name);
     changed();
+  },
+  async 'find-me'() {
+    const button = $('[data-do=find-me]');
+    button.disabled = true;
+    noteWhere('Finding you…');
+    try { await findWhere(true); } catch (err) { if (editor()) noteWhere(''); throw err; } finally { button.disabled = false; }
   },
   fix,
   'use-fix'() {
@@ -534,10 +620,11 @@ const actions = {
   },
   async 'copy-link'() {
     await navigator.clipboard.writeText(setupLink());
-    toast('The link is copied. Send it to your other device. It opens nothing without your sign-in and the diary code.');
+    toast('The link is copied. Open or paste it on the new device, then sign in and type your diary code.');
   },
   async backup() {
-    if (data.hasNewYearPages() && !data.isNewYearOpen() && !await ask('New Year is closed, so its pages will not be in this backup. To add them, open New Year first.', 'Save without them')) return;
+    const isLeftOut = data.hasNewYearPages() && !data.isNewYearOpen();
+    if (!await ask(`A backup is not locked: everyone who has the file can read it.${isLeftOut ? ' New Year is closed, so its pages will not be in it. To add them, open New Year first.' : ''}`, isLeftOut ? 'Save without them' : 'Save a backup')) return;
     progressSheet('Backup');
     busy = true;
     try { await saveBackup(progress); toast('The backup is saved in your downloads.'); } finally { busy = false; closeSheet(); }
@@ -591,6 +678,16 @@ const forms = {
     toast('Your secret word is saved.');
     go(PLACE.NEW_YEAR);
   },
+  async title(values) {
+    data.saveTitle(values.get('diary-title').trim().normalize('NFC'));
+    showTitle();
+    toast('The title is saved.');
+  },
+  async 'new-passcode'(values) {
+    await data.openDiary(codeFrom(values.get('code')), passcodeFrom(values));
+    closeSheet();
+    toast('Your new passcode works from now on.');
+  },
   async helper(values) {
     await data.saveSettings({ helperKey: values.get('key').trim() });
     closeSheet();
@@ -642,6 +739,7 @@ function listen() {
     const year = e.target.closest('.year:not([open]) > summary');
     if (year && isVisible($('.reading'))) { e.preventDefault(); return go(pathOf(data.lastRead(data.inYear(year.textContent)))); }
     if (button) return Promise.resolve(actions[button.dataset.do](button.dataset)).catch(problem);
+    if (e.target.matches('.combo input') && !where.isOpen()) return where.openList();
     const picture = e.target.closest('.paper .photo.here img');
     if (picture) { $('#photo').innerHTML = `<img src="${picture.src}" alt="">`; $('#photo').showModal(); }
   });
@@ -649,6 +747,9 @@ function listen() {
   document.addEventListener('pointerdown', (e) => { if (e.target.matches('.grip') && !sizing) { e.preventDefault(); startSizing(e); } });
   document.addEventListener('pointermove', (e) => { if (sizing) changeSize(e); });
   document.addEventListener('pointerup', () => { if (sizing) stopSizing(true).catch(problem); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.combo')) where.closeList(); });
+  document.addEventListener('focusin', (e) => { if (!e.target.closest('.combo')) where.closeList(); });
+  document.addEventListener('keydown', (e) => { if (e.target.matches('.combo input')) where.press(e); });
   document.addEventListener('pointercancel', () => { if (sizing) stopSizing(false).catch(problem); });
   document.addEventListener('submit', async (e) => {
     const name = e.target.dataset.form;
@@ -662,9 +763,8 @@ function listen() {
   document.addEventListener('input', (e) => {
     if (e.target.closest('.ask-for')) { clearTimeout(searchTimer); searchTimer = setTimeout(searchNow, SEARCH_MS); }
     if (e.target.id === 'f-city') map.showCities(e.target.value);
-    if (e.target.id === 'f-find-place') map.showPlaces(e.target.value);
     if (!e.target.closest('.writing') || e.target.type === 'file') return;
-    if (e.target.id === 'f-title') followPlace(false);
+    if (e.target.id === 'f-title') { followPlace(false); if (!isSecret(writing.page)) where.openList(e.target.value); }
     if (e.target.id === 'f-address') noteAddress();
     if (e.target.matches('textarea')) grow();
     if (e.target.type === 'checkbox') document.getElementsByName(e.target.name).forEach((other) => { if (other !== e.target) other.checked = false; });
@@ -676,6 +776,7 @@ function listen() {
     if (target.id === 'import-folder') runImport([...target.files]).catch(problem);
     if (target.name === 'theme') { localStorage.setItem(THEME_KEY, target.value); window.applyLook(); }
     if (target.name === 'look') { localStorage.setItem(LOOK_KEY, target.value); window.applyLook(); showScene(); }
+    if (target.name === 'font') { localStorage.setItem(FONT_KEY, target.value); window.applyLook(); refit(); }
     if (target.dataset.change) go(`${PLACE.CALENDAR}?month=${$('[data-change=year]').value}-${$('[data-change=month]').value}`);
   });
   const checkIdle = () => closeIdle().catch(problem);
@@ -684,7 +785,8 @@ function listen() {
   window.addEventListener('pageshow', (e) => { if (e.persisted) lockDiary().catch(problem); }); // you left the page and came back with the Back button
   window.addEventListener('hashchange', () => show().catch(problem));
   window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
-  window.addEventListener('resize', () => { offerMore(); fitLatest(); });
+  window.addEventListener('resize', refit);
+  document.fonts.addEventListener('loadingdone', refit); // the letters of another font have another size
   let last = Date.now();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (writing?.isChanged) keepDraft().catch(problem); last = Date.now(); return; }
@@ -702,7 +804,9 @@ async function refresh() {
 }
 
 async function start() {
+  showTitle();
   await openDevice();
+  showTitle(); // again, because the title of another account is removed by now
   await data.loadCopies();
   stayOpen();
   listen();

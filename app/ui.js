@@ -1,6 +1,6 @@
 // Small building blocks shared by all pages.
 import { hasPlace } from './places.js';
-import { MIN_WORD, MOOD_LABEL, VIEW, WEATHER_LABEL } from './rules.js';
+import { MIN_WORD, MOOD_LABEL, TITLE, VIEW, WEATHER_LABEL } from './rules.js';
 import { esc } from './text.js';
 
 export const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
@@ -11,6 +11,8 @@ export function toast(message, isError = false) {
   const el = document.getElementById('toast');
   el.textContent = message;
   el.className = isError ? 'show err' : 'show';
+  el.hidePopover?.();
+  el.showPopover?.(); // puts it above a pop-up that is open
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { el.className = ''; }, TOAST_MS);
 }
@@ -51,11 +53,16 @@ export const viewButtons = (id, chosen) => `<div class="views" role="group" aria
 
 export const empty = (text) => `<p class="empty">${text}</p>`;
 
-/** The weather and the mood of a page as small pictures. */
-export const signs = (page) => [WEATHER_LABEL[page.weather], MOOD_LABEL[page.mood]].filter(Boolean).map(([sign, label]) => `<span class="sign" role="img" aria-label="${label}" title="${label}">${sign}</span>`).join('') + (page.favorite ? '<i class="heart" role="img" aria-label="Favorite"></i>' : '');
+/** The weather, the mood and the heart of some pages as small pictures, each one once. */
+export const signsOf = (pages) => [...new Set(pages.flatMap(signList))].join('');
+export const signs = (page) => signsOf([page]);
+const signList = (page) => [...[WEATHER_LABEL[page.weather], MOOD_LABEL[page.mood]].filter(Boolean).map(([sign, label]) => `<span class="sign" role="img" aria-label="${label}" title="${label}">${sign}</span>`), ...(page.favorite ? ['<i class="heart" role="img" aria-label="Favorite"></i>'] : [])];
+
+/** The title of the diary as HTML. A phone shows the short one. */
+export const diaryTitle = (title) => `<span class="not-on-phone">${esc(title)}</span><span class="on-phone">${TITLE.PHONE}</span>`;
 
 /** The title of a page as HTML. A place gets a pin. */
-export const titleOf = (page) => (hasPlace(page) ? `<span class="place">${esc(page.title)}</span>` : esc(page.title));
+export const titleOf = (page) => (hasPlace(page) ? `<span class="place"><span>${esc(page.title)}</span></span>` : esc(page.title));
 
 // ---------- form fields ----------
 
