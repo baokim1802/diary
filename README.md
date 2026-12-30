@@ -5,7 +5,7 @@ A diary for the web and iPhone that only you can read. Every page and photo is l
 
 - **Home:** what you wrote on this day in other years (or on the days around it), as many of your latest pages as fit, a button for a random page, and a garden with a flower for each year: the stem is longer when you wrote more pages
 - **Diary:** like a notebook: decades that fold, the years and months in them, the pages of a month, and the page you read. The page fills the screen beside the lists, and two buttons on it make the lists narrow or wide. A month or a year opens at the page you read there last on this device, or at its first page
-- **Calendar:** a month at a glance with the first words or a photo of each day. Press an empty day to write for it
+- **Calendar:** a month at a glance. Each day you wrote is a small card with a photo or the first words, and the place below it. Press an empty day to write for it
 - **Map:** a flower on each place you wrote from, larger when it has more pages. Press one to see its pages. A place is the title of a page, when it is short. **Find places on the map** looks the names up in a list of cities, and for a small town you press the spot yourself. The list of places also corrects a name on all of its pages at once, such as ĐL to Đà Lạt. No map service is used: the map and the cities are files of the app, and your places are locked like your pages
 - **Address:** the exact address of a page, if you want one. It is locked with the page and only leaves your device when you press **Open in Google Maps**
 - **Search:** without accents "mua" finds mưa, mùa and mua. With accents "mưa" finds only mưa

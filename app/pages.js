@@ -190,6 +190,19 @@ const yearField = (value) => field('Year', 'year', { type: 'number', value, requ
 
 // ---------- calendar ----------
 
+const FIRST_WORDS = 160; // letters of a page on its day, more than fit
+const MAX_NAMES = 3; // titles on one day
+
+/** What stands under the number on a day with pages: a photo or the first words, and the titles below. */
+function dayCard(here, picture) {
+  const titled = here.filter((page) => page.title);
+  const text = here.map((page) => bare(page.text)).find(Boolean) ?? '';
+  const words = text ? `<span class="first-words">${esc(text.slice(0, FIRST_WORDS))}</span>` : '';
+  const names = titled.slice(0, MAX_NAMES).map((page) => `<span>${titleOf(page)}</span>`).join('');
+  const more = titled.length > MAX_NAMES ? `<small>and ${titled.length - MAX_NAMES} more</small>` : '';
+  return `${picture ? photo(picture, 'fill') : words}${names ? `<span class="names">${names}${more}</span>` : picture ? words : ''}`;
+}
+
 export function calendar(params) {
   const wanted = params.get('month') ?? '';
   const month = isDay(`${wanted}-01`) ? wanted : monthKey(today());
@@ -200,7 +213,7 @@ export function calendar(params) {
     const day = `${month}-${String(n).padStart(2, '0')}`;
     const here = list.filter((page) => page.date === day);
     const picture = here.map(firstPhoto).find(Boolean);
-    const inner = `<b>${n}</b>${here.map(signs).join('')}${picture ? photo(picture, 'fill') : ''}${here.map((page) => `<span>${page.title ? titleOf(page) : esc(bare(page.text).slice(0, 90))}</span>`).join('')}`;
+    const inner = `<span class="number"><b>${n}</b>${here.map(signs).join('')}</span>${dayCard(here, picture)}`;
     const cls = `day ${flowerOf(day)} ${here.length ? 'busy' : ''} ${picture ? 'pictured' : ''} ${day === today() ? 'today' : ''} ${day > today() ? 'future' : ''}`;
     const label = `${showDay(day)}, ${here.length ? plural(here.length, 'page') : 'write a page'}`;
     cells.push(`<a class="${cls}" href="${here.length ? pageLink(here[0]) : `#/write?date=${day}`}" aria-label="${label}">${inner}</a>`);

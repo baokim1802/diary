@@ -27,7 +27,8 @@ export const pear = () => oval(0, 2, 27, 24.5, '#e9c671') + shine(-13, -8, 6.5, 
 export const peach = () => shape('M0 -14C10 -24 28 -17 28 3C28 17 14 25 0 27C-14 25 -28 17 -28 3C-28 -17 -10 -24 0 -14Z', '#fbb9a0') + spot(12, 7, 12, 11, '#f58f8a99') + shine(-15, -8, 6, 3.2, -45) + stroke('M0 -14C-10 -7 -13 3 -10 12', LINE, 2.6) + stroke('M0 -14Q0 -21 3 -26') + leaf(0.8);
 export const strawberry = () => shape('M0 27C-15 20 -24 3 -21 -8C-17 -18 17 -18 21 -8C24 3 15 20 0 27Z', BERRY) + dots([[-10, -1], [0, 3], [10, -1], [-5, 11], [6, 11], [0, 19]], 1.5, 2.2, '#ffe6a6') + shape('M-17 -12Q-9 -21 0 -15Q9 -21 17 -12Q9 -6 4 -9Q0 -3 -4 -9Q-9 -6 -17 -12Z', GREEN, 2.8) + stroke('M0 -16v-6');
 
-export const bamboo = () => rod('M-3 30L3 -30', '#b5cf86', 7) + stroke('M-6 9H4M-4 -11H6', LINE, 2.4) + [[5, -12, 20], [4, 8, 35], [-5, -3, -160]].map(([x, y, turn]) => put(x, y, shape('M0 0C8 -10 24 -9 32 0C24 7 8 8 0 0Z', GREEN, 2.8), { turn: turn - 40 })).join('');
+const bambooLeaf = (x, y, turn, size = 1) => put(x, y, shape('M0 0C7 -9 21 -9 31 0C21 7 7 7 0 0Z', GREEN, 2.8), { turn, size });
+export const bamboo = () => bambooLeaf(2, 6, -28, 0.8) + bambooLeaf(-2, 14, -152, 0.72) + rod('M0 30V-10', '#b5cf86', 7.5) + stroke('M-5 17H5M-5 3H5', LINE, 2.4) + bambooLeaf(0, -9, -142) + bambooLeaf(0, -9, -38) + bambooLeaf(0, -8, -90, 0.9);
 
 // ---------- boba ----------
 
