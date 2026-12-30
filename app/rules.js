@@ -4,10 +4,10 @@ export const TABLE = { VAULT: 'diary_vault', PAGES: 'diary_pages', SETTINGS: 'di
 export const BUCKET = 'diary-files';
 
 export const WEATHER = { SUNNY: 'sunny', CLOUDY: 'cloudy', RAINY: 'rainy', COLD: 'cold' };
-export const WEATHER_LABEL = { [WEATHER.SUNNY]: ['☀️', 'Sunny'], [WEATHER.CLOUDY]: ['☁️', 'Cloudy'], [WEATHER.RAINY]: ['☔', 'Rainy'], [WEATHER.COLD]: ['❄️', 'Cold'] };
+export const WEATHER_LABEL = { [WEATHER.SUNNY]: 'Sunny', [WEATHER.CLOUDY]: 'Cloudy', [WEATHER.RAINY]: 'Rainy', [WEATHER.COLD]: 'Cold' };
 
 export const MOOD = { LOVED: 'loved', HAPPY: 'happy', CALM: 'calm', TIRED: 'tired', SAD: 'sad', ANGRY: 'angry' };
-export const MOOD_LABEL = { [MOOD.LOVED]: ['🥰', 'Loved'], [MOOD.HAPPY]: ['😊', 'Happy'], [MOOD.CALM]: ['😌', 'Calm'], [MOOD.TIRED]: ['😴', 'Tired'], [MOOD.SAD]: ['😢', 'Sad'], [MOOD.ANGRY]: ['😠', 'Angry'] };
+export const MOOD_LABEL = { [MOOD.LOVED]: 'Loved', [MOOD.HAPPY]: 'Happy', [MOOD.CALM]: 'Calm', [MOOD.TIRED]: 'Tired', [MOOD.SAD]: 'Sad', [MOOD.ANGRY]: 'Angry' };
 
 export const FILE_TYPE = { JPEG: 'image/jpeg', PNG: 'image/png', GIF: 'image/gif', WEBP: 'image/webp', SVG: 'image/svg+xml', MP3: 'audio/mpeg' };
 export const isSound = (type) => type === FILE_TYPE.MP3;

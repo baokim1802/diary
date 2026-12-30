@@ -30,7 +30,7 @@ const VIEW_KEY = 'diary:view';
 // The pictures in the corner: <theme>-scene-<name>.svg
 const SCENES = {
   [LOOK.ROSE]: ['prince', 'watching', 'moon', 'reading', 'glass', 'vase', 'planet', 'letter'],
-  [LOOK.CAPYBARA]: ['garden', 'apple', 'nap', 'stack', 'boba', 'hotpot', 'bbq', 'diary', 'strawberry', 'reading', 'moon', 'letter'],
+  [LOOK.CAPYBARA]: ['garden', 'apple', 'stack', 'boba', 'hotpot', 'bbq', 'diary', 'strawberry', 'reading', 'moon', 'letter'],
   [LOOK.RACCOON]: ['garden', 'pear', 'nap', 'sweets', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
   [LOOK.RED_PANDA]: ['garden', 'peach', 'nap', 'bamboo', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
 };
@@ -102,7 +102,11 @@ async function show() {
   fitLatest();
   const read = $('.book .paper');
   if (id && read && isVisible(read)) await data.rememberRead(data.pages.get(read.dataset.id));
-  if (place === PLACE.MAP) await map.start(showFiles);
+  if (place === PLACE.MAP) await map.start(showFiles, params.get('place'));
+  if (place === PLACE.MAP && params.has('place')) {
+    history.replaceState(null, '', `#/${PLACE.MAP}`); // the map remembers the place itself, also when you open another one there
+    from = null;
+  }
   screen = { place, hash: location.hash };
   if ([PLACE.PAGE, PLACE.WRITE].includes(place)) return;
   if (from?.hash === location.hash) restoreScreen(from);
@@ -576,7 +580,9 @@ const actions = {
   async favorite({ id }) {
     const page = data.pages.get(id);
     await data.savePage({ ...page, favorite: !page.favorite }, page.version);
-    show();
+    const scrolled = [main().scrollTop, $('.reading').scrollTop];
+    await show();
+    [main().scrollTop, $('.reading').scrollTop] = scrolled;
   },
   async 'delete-page'({ id }) {
     const page = data.pageOf(id);
@@ -763,6 +769,9 @@ function listen() {
     if (year && isVisible($('.reading'))) { e.preventDefault(); return go(pathOf(data.lastRead(data.inYear(year.textContent)))); }
     if (button) return Promise.resolve(actions[button.dataset.do](button.dataset)).catch(problem);
     if (e.target.matches('.combo input') && !where.isOpen()) return where.openList();
+    const pinned = e.target.closest('.pinned');
+    if (pinned && matchMedia('(hover: none)').matches && pinned.querySelector('.its-address') && !pinned.matches('.open')) { e.preventDefault(); return pinned.classList.add('open'); } // the first tap shows the address
+    if (!pinned) $('.pinned.open')?.classList.remove('open');
     const picture = e.target.closest('.paper .photo.here img');
     if (picture) { $('#photo').innerHTML = `<img src="${picture.src}" alt="">`; $('#photo').showModal(); }
   });

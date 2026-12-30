@@ -8,7 +8,7 @@
   --mini: url(capybara-face.svg); --here: url(capybara-snack.svg); --mini-pale: url(capybara-button.svg); --bud: url(capybara-snack.svg); --folded: url(capybara-asleep.svg); --unfolded: url(capybara-awake.svg);
   --sprig: url(capybara-row.svg); --sprig-2: url(capybara-row-2.svg); --corner-tl: url(capybara-corner-tl.svg); --corner-br: url(capybara-corner-br.svg);
   --garland: url(capybara-garland.svg); --near: url(capybara-scatter.svg); --far: url(capybara-rain.svg);
-  --scene-empty: url(capybara-scene-nap.svg); --scene-letter: url(capybara-scene-letter.svg); --scene-night: url(capybara-scene-moon.svg);
+  --ears: url(capybara-ears.svg); --scene-empty: url(capybara-scene-diary.svg); --scene-letter: url(capybara-scene-letter.svg); --scene-night: url(capybara-scene-moon.svg);
   --cactus: url(capybara-cactus.svg); --cactus-size: 16px 11.6px;
 }
 @media (prefers-color-scheme: dark) { :root[data-look='capybara']:not([data-theme='light']) {
@@ -28,7 +28,7 @@
   --mini: url(raccoon-face.svg); --here: url(raccoon-snack.svg); --mini-pale: url(raccoon-button.svg); --bud: url(raccoon-snack.svg); --folded: url(raccoon-asleep.svg); --unfolded: url(raccoon-awake.svg);
   --sprig: url(raccoon-row.svg); --sprig-2: url(raccoon-row-2.svg); --corner-tl: url(raccoon-corner-tl.svg); --corner-br: url(raccoon-corner-br.svg);
   --garland: url(raccoon-garland.svg); --near: url(raccoon-scatter.svg); --far: url(raccoon-rain.svg);
-  --scene-empty: url(raccoon-scene-nap.svg); --scene-letter: url(raccoon-scene-letter.svg); --scene-night: url(raccoon-scene-moon.svg);
+  --ears: url(raccoon-ears.svg); --scene-empty: url(raccoon-scene-nap.svg); --scene-letter: url(raccoon-scene-letter.svg); --scene-night: url(raccoon-scene-moon.svg);
   --cactus: url(raccoon-cactus.svg); --cactus-size: 16px 11.6px;
 }
 @media (prefers-color-scheme: dark) { :root[data-look='raccoon']:not([data-theme='light']) {
@@ -48,7 +48,7 @@
   --mini: url(red-panda-face.svg); --here: url(red-panda-snack.svg); --mini-pale: url(red-panda-button.svg); --bud: url(red-panda-snack.svg); --folded: url(red-panda-asleep.svg); --unfolded: url(red-panda-awake.svg);
   --sprig: url(red-panda-row.svg); --sprig-2: url(red-panda-row-2.svg); --corner-tl: url(red-panda-corner-tl.svg); --corner-br: url(red-panda-corner-br.svg);
   --garland: url(red-panda-garland.svg); --near: url(red-panda-scatter.svg); --far: url(red-panda-rain.svg);
-  --scene-empty: url(red-panda-scene-nap.svg); --scene-letter: url(red-panda-scene-letter.svg); --scene-night: url(red-panda-scene-moon.svg);
+  --ears: url(red-panda-ears.svg); --scene-empty: url(red-panda-scene-nap.svg); --scene-letter: url(red-panda-scene-letter.svg); --scene-night: url(red-panda-scene-moon.svg);
   --cactus: url(red-panda-cactus.svg); --cactus-size: 16px 11.6px;
 }
 @media (prefers-color-scheme: dark) { :root[data-look='red-panda']:not([data-theme='light']) {

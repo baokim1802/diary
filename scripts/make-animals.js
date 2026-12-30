@@ -119,7 +119,6 @@ floating('capybara', [snack.apple(), put(0, 0, capyHead(), { size: 0.5 }), snack
 scenes('capybara', {
   garden: shadow + grow([[plant.tallCactus, 36, 214, 1.2], [plant.jade, 204, 212, 1.1], [plant.bunnyCactus, 172, 214, 1.2]]) + put(110, 224, capyWith.cactus(), { size: 0.78 }) + grow([[plant.moonCactus, 22, 230, 0.75], [plant.smallGarden, 202, 230, 0.95]]),
   apple: shadow + grow([[plant.tallCactus, 200, 214, 1.3]]) + put(90, 224, capyWith.apple(), { size: 0.88 }) + put(184, 226, lightWith.strawberry(), { size: 0.34 }) + grow([[plant.roundCactus, 222, 230, 0.68]]),
-  nap: shadow + breathes(put(120, 224, capyNaps(), { size: 0.86 })) + put(176, 74, snack.sleeps()) + put(82, 120, plant.roundCactus(), { size: 0.5, turn: -4 }) + grow([[plant.livingStones, 208, 232, 0.8]]),
   stack: shadow + breathes(put(120, 224, lightFlat(ASLEEP), { size: 0.86 }) + put(120, 126, capyFlat(), { size: 0.6 })) + grow([[plant.aloe, 24, 230, 0.75], [plant.echeveria, 214, 230, 0.8]]),
   boba: shadow + grow([[plant.tallCactus, 120, 200, 1.3]]) + put(64, 224, capyWith.boba(TEA.STRAWBERRY), { size: 0.62 }) + put(176, 224, lightWith.boba(TEA.MANGO), { size: 0.66 }) + grow([[plant.moonCactus, 16, 232, 0.6], [plant.echeveria, 120, 233, 0.62], [plant.roundCactus, 223, 232, 0.6]]),
   hotpot: dinner(capySits(behindTable), lightSits({ ...behindTable, look: HAPPY, eats: true }), snack.hotpot(), eatsHotpot(PAW.CAPY), [plant.roundCactus, plant.aloe, plant.moonCactus, plant.echeveria]),

@@ -2,11 +2,12 @@
 // Nothing is asked from a map service. The outlines and the list of cities are files of this app.
 import * as data from './data.js';
 import { yearOf } from './dates.js';
-import { addressLine, row } from './pages.js';
+import { row } from './pages.js';
 import { MAX_ADDRESS, MAX_PLACE, WORLD, citiesLike, citiesNamed, groupPins, inheritAddress, inheritSpot, isSamePlace, readCities, realFirst, toMap, toSpot, withAddress, withSpot } from './places.js';
 import { esc } from './text.js';
 import { closeSheet, empty, field, openSheet, plural, toast } from './ui.js';
 
+const MAPS = 'https://www.google.com/maps/search/?api=1&query='; // opened only when you press the link
 const MAX_ZOOM = 20; // pixels for one step of the map: close enough to tell two neighbouring towns apart
 const CITY_ZOOM = 0.6; // how close the map goes to one place
 const ZOOM_STEP = 2; // for the + and - buttons
@@ -50,11 +51,11 @@ export function screen() {
     <section class="places"></section></div></div>`;
 }
 
-/** Fills the screen after it is on the page. `drawn` is called each time the list is new, so its photos can be opened. */
-export async function start(drawn) {
+/** Fills the screen after it is on the page. `drawn` is called each time the list is new, so its photos can be opened. With a `name` it opens that place. */
+export async function start(drawn, name) {
   afterDraw = drawn;
   listen(box());
-  draw();
+  if (name) openPlace(name); else draw();
   const { LAND, BORDERS } = await import('./world.js');
   $('.world .land')?.setAttribute('d', LAND);
   $('.world .borders')?.setAttribute('d', BORDERS);
@@ -91,6 +92,8 @@ function list() {
       <div class="new-name">${field('The right name', 'to', { required: true, attrs: `maxlength="${MAX_PLACE}" autocomplete="off" list="place-names"` })}<button class="btn primary">Change</button></div>
       <datalist id="place-names">${all.map(({ name }) => `<option value="${esc(name)}">`).join('')}</datalist></form>`;
 }
+
+const addressLine = (address) => (address ? `<p class="address">${esc(address)} <a href="${esc(MAPS + encodeURIComponent(address))}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>` : '');
 
 function onePlace({ name, pages, spot }) {
   const years = [...new Set(pages.map((page) => yearOf(page.date)))].toReversed();

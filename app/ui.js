@@ -58,7 +58,7 @@ export const empty = (text) => `<p class="empty">${text}</p>`;
 /** The weather, the mood and the heart of some pages as small pictures, each one once. */
 export const signsOf = (pages) => [...new Set(pages.flatMap(signList))].join('');
 export const signs = (page) => signsOf([page]);
-const signList = (page) => [...[WEATHER_LABEL[page.weather], MOOD_LABEL[page.mood]].filter(Boolean).map(([sign, label]) => `<span class="sign" role="img" aria-label="${label}" title="${label}">${sign}</span>`), ...(page.favorite ? ['<i class="heart" role="img" aria-label="Favorite"></i>'] : [])];
+const signList = (page) => [...[[page.weather, WEATHER_LABEL[page.weather]], [page.mood, MOOD_LABEL[page.mood]]].filter(([, label]) => label).map(([id, label]) => `<i class="sign ${id}" role="img" aria-label="${label}" title="${label}"></i>`), ...(page.favorite ? ['<i class="heart" role="img" aria-label="Favorite"></i>'] : [])];
 
 /** The title of the diary as HTML. A phone shows the short one. */
 export const diaryTitle = (title) => `<span class="not-on-phone">${esc(title)}</span><span class="on-phone">${TITLE.PHONE}</span>`;
@@ -78,4 +78,4 @@ export function field(label, name, { value = '', type = 'text', required = false
 export const wordField = (label, name, hint = '') => field(label, name, { required: true, attrs: `class="hidden-word" minlength="${MIN_WORD}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"`, hint });
 
 /** Buttons to choose one of a few signs, or none. */
-export const choice = (label, name, labels, value) => `<fieldset class="signs"><legend>${esc(label)}</legend>${Object.entries(labels).map(([id, [sign, text]]) => `<label title="${text}"><input type="checkbox" name="${name}" value="${id}" ${id === value ? 'checked' : ''} aria-label="${text}"><span aria-hidden="true">${sign}</span></label>`).join('')}</fieldset>`;
+export const choice = (label, name, labels, value) => `<fieldset class="signs"><legend>${esc(label)}</legend>${Object.entries(labels).map(([id, text]) => `<label title="${text}"><input type="checkbox" name="${name}" value="${id}" ${id === value ? 'checked' : ''} aria-label="${text}"><span aria-hidden="true"><i class="sign ${id}"></i></span></label>`).join('')}</fieldset>`;

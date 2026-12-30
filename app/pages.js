@@ -8,7 +8,6 @@ import { arrow, calendarButton, choice, empty, field, flowerOf, plural, signs, s
 
 const MAX_FOUND = 100;
 const MAX_TITLE = 120; // letters, for a New Year page and for old pages with a sentence as their title
-const MAPS = 'https://www.google.com/maps/search/?api=1&query='; // opened only when you press the link
 const MAX_MEMORIES = 12;
 const LATEST = 20; // more than fit on a normal screen: app.js hides the ones without room
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -123,7 +122,15 @@ function wordsOf(page) {
   return `<div class="words">${toHtml(page.text, show)}${others.length ? `<div class="photos">${others.map((file) => photo(file)).join('')}</div>` : ''}</div>`;
 }
 
-export const addressLine = (address) => (address ? `<p class="address">${esc(address)} <a href="${esc(MAPS + encodeURIComponent(address))}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>` : '');
+/** The place of the open page: a link to the map. Its address shows when you point at it or tap it. */
+function placeLink(page) {
+  const address = data.book().ofPage(page);
+  if (!hasPlace(page)) return `${titleOf(page)}${address ? `<span class="address">${esc(address)}</span>` : ''}`;
+  return `<span class="pinned"><a class="place" href="#/map?place=${encodeURIComponent(page.title)}"><span>${esc(page.title)}</span></a>${address ? `<span class="its-address">${esc(address)}<small>Tap the place again to see it on the map</small></span>` : ''}</span>`;
+}
+
+/** What you can do with the open page. A New Year page cannot be a favorite. */
+const pageButtons = (page) => `<div class="page-buttons">${isSecret(page) ? '' : `<button class="btn" data-do="favorite" data-id="${page.id}" aria-pressed="${page.favorite}">${page.favorite ? 'A favorite' : 'Add to favorites'}</button>`}<button class="btn" data-do="delete-page" data-id="${page.id}">Delete</button><a class="btn primary" href="#/write/${page.id}">Edit</a></div>`;
 
 /** The < beside the date. `from` is the screen where you opened the page. */
 const returnLink = (from) => (from ? `<a class="return" href="${esc(from.hash)}" aria-label="Back to ${from.name}" title="Back to ${from.name}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2 4 8l6 6"/></svg></a>` : '');
@@ -132,11 +139,10 @@ function paper(page, view, from) {
   const order = page.date ? data.dated() : data.undated();
   const at = order.findIndex((other) => other.id === page.id);
   return `<article class="paper" data-id="${page.id}"><header><div class="turn">${viewButtons(page.id, view, page.date && monthKey(page.date))}${order[at - 1] ? arrow('back', pageLink(order[at - 1]), 'The page before') : ''}${order[at + 1] ? arrow('next', pageLink(order[at + 1]), 'The next page') : ''}</div>
-    <h1>${returnLink(from)}${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${page.date ? titleOf(page) : esc(page.origin.folder)}</p>${addressLine(data.book().ofPage(page))}</header>
+    <h1>${returnLink(from)}${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${page.date ? placeLink(page) : esc(page.origin.folder)}</p>${pageButtons(page)}</header>
     ${page.date ? '' : '<p class="notice">The day of this page is not known. <a href="#/check">Choose it</a></p>'}
     ${wordsOf(page)}
-    <footer><small>${plural(countWords(page.text), 'word')}</small><button class="btn" data-do="favorite" data-id="${page.id}" aria-pressed="${page.favorite}">${page.favorite ? 'A favorite' : 'Add to favorites'}</button>
-      <button class="btn" data-do="delete-page" data-id="${page.id}">Delete</button><a class="btn primary" href="#/write/${page.id}">Edit</a></footer></article>`;
+    <footer><small>${plural(countWords(page.text), 'word')}</small></footer></article>`;
 }
 
 /** Three columns on a computer. The page takes all the room beside the lists, and `view` can make the lists narrow. On a phone only the last one that was chosen is on the screen. */
@@ -185,9 +191,9 @@ export function newYearPage(page) {
   const list = data.newYears();
   const at = list.findIndex((other) => other.id === page.id);
   return `<div class="page new-year-page"><a class="link back" href="#/new-year">All years</a><article class="paper" data-id="${page.id}"><header><div class="turn">${list[at + 1] ? arrow('back', pageLink(list[at + 1]), 'The year before') : ''}${list[at - 1] ? arrow('next', pageLink(list[at - 1]), 'The next year') : ''}</div>
-    <h1>${page.year}</h1><p class="line">${signs(page)} ${esc(page.title)}</p>${page.date ? `<small>Written on ${showDay(page.date)}</small>` : ''}</header>
+    <h1>${page.year}</h1><p class="line">${signs(page)} ${esc(page.title)}</p>${page.date ? `<small>Written on ${showDay(page.date)}</small>` : ''}${pageButtons(page)}</header>
     ${wordsOf(page)}
-    <footer><small>${plural(countWords(page.text), 'word')}</small><button class="btn" data-do="delete-page" data-id="${page.id}">Delete</button><a class="btn primary" href="#/write/${page.id}">Edit</a></footer></article></div>`;
+    <footer><small>${plural(countWords(page.text), 'word')}</small></footer></article></div>`;
 }
 
 const yearField = (value) => field('Year', 'year', { type: 'number', value, required: true, attrs: `min="${YEAR.MIN}" max="${YEAR.MAX}" inputmode="numeric"` });
