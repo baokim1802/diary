@@ -1,0 +1,211 @@
+// The lock, the dates, the import and backup form, the search and the dictation helper.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { addMonths, daysInMonth, isDay, makeDay, newYearOf, readName } from '../app/dates.js';
+import { CHANGE, MAX_LETTERS, compare, fixDictation } from '../app/fix.js';
+import { OPENS, changeCode, createVault, lock, lockForDevice, lockWithWord, makeCode, newYearKey, openWithWord, readCode, showCode, unlock } from '../app/lock.js';
+import { backupNames, backupText, placeFiles, readFolder } from '../app/notes.js';
+import { FILE_TYPE, WEATHER, emptyPage } from '../app/rules.js';
+import { esc, fileMark, find, fromWriting, snippet, toHtml, toWriting } from '../app/text.js';
+import { createZip } from '../app/zip.js';
+
+const LINE = 'Hôm nay trời mưa, đi ăn phở với bạn 🌧️';
+const SHORT_CODE = '246810';
+/** The diary key, opened the way a new device does it. */
+const openVault = async (vault, code) => openWithWord(await lockForDevice(vault, code, SHORT_CODE), SHORT_CODE, OPENS.DEVICE);
+const newDiary = async (code) => { const vault = await createVault(code); return { vault, key: await openVault(vault, code) }; };
+
+test('the code opens the diary, also when it is typed in another way', async () => {
+  const code = makeCode();
+  const { key, vault } = await newDiary(code);
+  const body = await lock(key, 'page-1', { text: LINE });
+  assert.ok(!body.includes('mưa') && !JSON.stringify(vault).includes(code));
+  const typed = showCode(code).toLowerCase().replaceAll('0', 'o').replaceAll('1', 'l').replaceAll('-', ' ');
+  assert.equal(readCode(typed), code);
+  assert.deepEqual(await unlock(await openVault(vault, readCode(typed)), 'page-1', body), { text: LINE });
+});
+
+test('nothing opens with another code, under another id, or after a change', async () => {
+  const { key, vault } = await newDiary(makeCode());
+  const body = await lock(key, 'page-1', { text: LINE });
+  await assert.rejects(openVault(vault, makeCode()));
+  await assert.rejects(unlock(key, 'page-2', body));
+  const bytes = Buffer.from(body, 'base64');
+  bytes[bytes.length - 1] ^= 1;
+  await assert.rejects(unlock(key, 'page-1', bytes.toString('base64')));
+  assert.notEqual(await lock(key, 'page-1', { text: LINE }), body); // the same text never looks the same
+  assert.equal(key.extractable, false);
+  assert.equal(readCode('ABCD'), null);
+});
+
+test('a new code opens the same diary and the old one stops', async () => {
+  const [before, after] = [makeCode(), makeCode()];
+  const { key, vault } = await newDiary(before);
+  const body = await lock(key, 'a', { text: LINE });
+  const changed = await changeCode(vault, before, after);
+  assert.equal((await unlock(await openVault(changed, after), 'a', body)).text, LINE);
+  await assert.rejects(openVault(changed, before));
+  await assert.rejects(changeCode(vault, after, before));
+});
+
+test('a device keeps the diary key only locked with the short code', async () => {
+  const code = makeCode();
+  const { key, vault } = await newDiary(code);
+  const body = await lock(key, 'a', { text: LINE });
+  const saved = await lockForDevice(vault, code, SHORT_CODE);
+  assert.deepEqual(Object.keys(saved).sort(), ['lockedKey', 'rounds', 'salt']);
+  assert.ok(!JSON.stringify(saved).includes(SHORT_CODE));
+  assert.equal((await unlock(await openWithWord(saved, SHORT_CODE, OPENS.DEVICE), 'a', body)).text, LINE);
+  await assert.rejects(openWithWord(saved, '246811', OPENS.DEVICE));
+  await assert.rejects(openWithWord(saved, SHORT_CODE, OPENS.NEW_YEAR));
+  await assert.rejects(lockForDevice(vault, makeCode(), SHORT_CODE));
+  // A forgotten short code is replaced with the diary code, and opens the same diary.
+  const again = await lockForDevice(vault, code, 'another code');
+  assert.equal((await unlock(await openWithWord(again, 'another code', OPENS.DEVICE), 'a', body)).text, LINE);
+});
+
+test('New Year pages have a key of their own, for the secret word and the code', async () => {
+  const [before, after] = [makeCode(), makeCode()];
+  const { key, vault } = await newDiary(before);
+  const body = await lock(key, 'a', { text: LINE });
+  const first = await newYearKey(vault, before);
+  const entry = await lockWithWord(first.newYear, 'hoa hồng', OPENS.NEW_YEAR);
+  const secret = await openWithWord(entry, ' hoa hồng '.normalize('NFD'), OPENS.NEW_YEAR);
+  const letter = await lock(secret, 'b', { text: LINE });
+  await assert.rejects(unlock(key, 'b', letter)); // the diary key does not open it
+  await assert.rejects(openWithWord(entry, 'hoa hong', OPENS.NEW_YEAR));
+  await assert.rejects(newYearKey(vault, after));
+
+  // The code still opens the diary, gives the same second key again, and both stay when the code changes.
+  const changed = await changeCode(first.changed, before, after);
+  assert.equal((await unlock(await openVault(changed, after), 'a', body)).text, LINE);
+  const again = await newYearKey(changed, after);
+  assert.equal(again.changed, null);
+  assert.equal((await unlock(await openWithWord(await lockWithWord(again.newYear, 'another word', OPENS.NEW_YEAR), 'another word', OPENS.NEW_YEAR), 'b', letter)).text, LINE);
+});
+
+test('the new year a day belongs to', () => {
+  assert.deepEqual(['2026-12-31', '2027-01-01', '2027-02-10', '2026-07-01'].map(newYearOf), [2027, 2027, 2027, 2027]);
+});
+
+test('the day of an old page', () => {
+  const day = (name, ...folders) => readName(name, folders);
+  assert.deepEqual(day('Sun 19.2.12', '2012', 'February'), { date: '2012-02-19', rest: '', choices: [] });
+  assert.equal(day('Thu 2.8.12', '2012', 'August').date, '2012-08-02'); // day first
+  assert.equal(day('Thu 8.2.12', '2012', 'August').date, '2012-08-02'); // month first
+  assert.equal(day('Web 5.6.13 ☂ ĐL', '2013', 'June').rest, '☂ ĐL');
+  assert.equal(day('Tue 21.5. 13 ☀', '2013', 'May').date, '2013-05-21');
+  assert.equal(day('Fri 5.5.12').date, null); // May 5, 2012 was a Saturday
+  const slip = day('Mon 7.1.12', '2013', 'January');
+  assert.equal(slip.date, null);
+  assert.equal(slip.choices[0], '2013-01-07');
+  assert.deepEqual(day('I ♥ U', '2012', 'August'), { date: null, rest: 'I ♥ U', choices: [] });
+  assert.equal(makeDay(2013, 2, 30), null);
+  assert.ok(!isDay('2013-02-30') && !isDay(undefined) && isDay('2012-02-29'));
+  assert.equal(addMonths('2012-01', -1), '2011-12');
+  assert.equal(daysInMonth(2012, 2), 29);
+});
+
+const file = (path, content) => Object.defineProperty(new File([content], path.split('/').at(-1)), 'webkitRelativePath', { value: path });
+
+test('reads a page from OneNote', async () => {
+  const { found, others, attachments } = await readFolder([
+    file('Old/Diary/2012/February/Sun 19.2.12 ☂ - ĐL.md', '---\nonenote-id: 1-abc!2\n---\nđi chơi \\>\\_\\< *vui*  \n![](Sun%2019.2.12%20image%201.jpeg)\nvề'),
+    file('Old/Sun 19.2.12 image 1.jpeg', 'x'), file('Old/.obsidian/readme.md', 'no'), file('Old/Welcome.md', 'This is your new vault'),
+  ]);
+  assert.equal(found.length, 1);
+  assert.deepEqual(others.map((one) => one.page.origin.name), ['Welcome']);
+  const [{ page, embeds }] = found;
+  assert.equal(page.date, '2012-02-19');
+  assert.equal(page.weather, WEATHER.RAINY);
+  assert.equal(page.title, 'ĐL');
+  assert.equal(page.origin.id, '1-abc!2');
+  assert.ok(attachments.has(embeds[0]));
+  const text = placeFiles(page.text, ['f1']);
+  assert.ok(text.startsWith('đi chơi >') && text.includes('_vui_') && text.includes(fileMark('f1')) && text.endsWith('về'));
+  assert.ok(!placeFiles(page.text, [null]).includes('file:'));
+});
+
+test('a backup can be imported again without a loss', async () => {
+  const page = { ...emptyPage('2012-02-19'), id: 'aaaaaaaa-1', title: 'Đà Lạt: "vui"', text: `một\n${fileMark('f1')}\nhai`, weather: WEATHER.SUNNY, mood: 'happy', favorite: true, files: [{ id: 'f1', type: FILE_TYPE.JPEG }, { id: 'f2', type: FILE_TYPE.PNG }] };
+  const { path, files } = backupNames(page);
+  const { found, attachments } = await readFolder([file(path, backupText(page)), ...files.map((f) => file(f.path, 'x'))]);
+  const [{ page: back, embeds }] = found;
+  for (const name of ['date', 'title', 'weather', 'mood', 'favorite']) assert.equal(back[name], page[name], name);
+  assert.equal(back.origin.id, page.id);
+  assert.equal(embeds.filter((name) => attachments.has(name)).length, 2);
+  assert.equal(placeFiles(back.text, ['f1', 'f2']), `${page.text}\n${fileMark('f2')}`);
+});
+
+test('a New Year page stays one in a backup, also without a day', async () => {
+  for (const date of ['2026-12-31', null]) {
+    const page = { ...emptyPage(date), id: 'bbbbbbbb-1', title: 'Chào', text: 'năm mới', mood: 'happy', year: 2027 };
+    const { path } = backupNames(page);
+    assert.ok(path.startsWith('New Year/2027 Chào'));
+    const [{ page: back }] = (await readFolder([file(path, backupText(page))])).found;
+    for (const name of ['date', 'title', 'mood', 'text', 'year']) assert.equal(back[name], page[name], name);
+  }
+});
+
+test('shows text safely and keeps faces', () => {
+  const html = toHtml('<img src=x onerror=1> **đậm** ==sáng== _nghiêng_ ^_^ T_T\n- một\n- hai\n[x](javascript:alert(1)) https://a.vn/b', () => '');
+  assert.ok(!html.includes('<img') && !html.includes('href="javascript'));
+  assert.ok(html.includes('<b>đậm</b>') && html.includes('<mark>sáng</mark>') && html.includes('<i>nghiêng</i>') && html.includes('^_^ T_T'));
+  assert.ok(html.includes('<ul><li>một</li><li>hai</li></ul>') && html.includes('href="https://a.vn/b"'));
+  assert.equal(esc(null), '');
+});
+
+test('search with and without accents', () => {
+  assert.ok(find(LINE, 'di an pho') && find(LINE, 'TRỜI MƯA') && find(LINE, 'troi'));
+  assert.equal(find(LINE, 'mùa'), null);
+  assert.ok(snippet(LINE, 'pho').includes('<mark>phở</mark>'));
+  assert.ok(snippet(LINE.normalize('NFD'), 'phở').includes('<mark>phở</mark>'));
+});
+
+test('photos have a readable place while you write', () => {
+  const files = [{ id: 'a' }, { id: 'b' }];
+  const text = `x\n${fileMark('b')}\ny`;
+  assert.equal(toWriting(text, files), 'x\n[photo 2]\ny');
+  assert.equal(fromWriting(toWriting(text, files), files), text);
+  assert.equal(fromWriting('[photo 9]', files), '');
+  assert.equal(toWriting(text, [{ id: 'a' }]), 'x\n\ny');
+});
+
+test('the zip has the files', async () => {
+  const zip = createZip();
+  zip.add('2012/tháng hai.md', new TextEncoder().encode(LINE));
+  zip.add('b.bin', new Uint8Array([1, 2, 3]));
+  const bytes = Buffer.from(await zip.finish().arrayBuffer());
+  assert.equal(bytes.readUInt32LE(bytes.length - 22), 0x06054b50);
+  assert.equal(bytes.readUInt16LE(bytes.length - 12), 2);
+  assert.ok(bytes.includes(Buffer.from(LINE)));
+});
+
+test('the dictation helper sends the text and the list, and refuses half answers', async (t) => {
+  let sent;
+  const reply = (body, status = 200) => t.mock.method(globalThis, 'fetch', async (url, options) => { sent = { url, ...options, body: JSON.parse(options.body) }; return Response.json(body, { status }); });
+  const answer = (text) => ({ stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify({ corrected: text }) }] });
+
+  reply(answer('Hôm nay đi Redlands.'));
+  assert.equal(await fixDictation('Hôm nay đi rét len.', [{ word: 'Redlands', heard: 'rét len' }, { word: 'Kim', heard: '' }], 'k'), 'Hôm nay đi Redlands.');
+  const message = sent.body.messages[0].content;
+  assert.ok(message.includes('- Redlands (dictation may write: rét len)') && message.includes('- Kim\n') && message.includes('Hôm nay đi rét len.'));
+  assert.equal(sent.headers['x-api-key'], 'k');
+
+  reply({ stop_reason: 'max_tokens', content: [{ type: 'text', text: '{"corr' }] });
+  await assert.rejects(fixDictation('a', [], 'k'), /unchanged/);
+  reply({ stop_reason: 'refusal', content: [] });
+  await assert.rejects(fixDictation('a', [], 'k'), /declined/);
+  reply(answer(' '));
+  await assert.rejects(fixDictation('a', [], 'k'), /empty/);
+  reply({ error: { message: 'invalid x-api-key' } }, 401);
+  await assert.rejects(fixDictation('a', [], 'k'), /key for the dictation helper/);
+  await assert.rejects(fixDictation('a'.repeat(MAX_LETTERS + 1), [], 'k'), /too long/);
+});
+
+test('shows which words changed', () => {
+  const parts = compare('đi rét len chơi', 'đi Redlands chơi');
+  assert.equal(parts.filter((p) => p.kind !== CHANGE.NEW).map((p) => p.text).join(''), 'đi rét len chơi');
+  assert.equal(parts.filter((p) => p.kind !== CHANGE.GONE).map((p) => p.text).join(''), 'đi Redlands chơi');
+  assert.deepEqual(compare('', ''), []);
+});

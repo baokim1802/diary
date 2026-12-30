@@ -1,0 +1,103 @@
+# 🌹 My Diary
+
+A diary for the web and iPhone that only you can read. Every page and photo is locked on your device before it is sent, and your own
+[Supabase](https://supabase.com) project stores only the locked form.
+
+- **Home:** what you wrote on this day in other years (or on the days around it), your latest pages, and a button for a random page
+- **Diary:** like a notebook: years, the months in them, the pages of a month, and the page you read
+- **Calendar:** a month at a glance with the first words or a photo of each day. Press an empty day to write for it
+- **Search:** without accents "mua" finds mưa, mùa and mua. With accents "mưa" finds only mưa
+- **Write:** title or place, weather, mood, photos, and favorites. What you type is kept on the device at once, also without internet, until you press Save
+- **Words and Fix dictation:** a list of names and words that dictation gets wrong, and a button that corrects the text with it. You see each change before you use it
+- **Letters to yourself:** a page can have a day that is still to come. It stays out of "Latest pages" until then
+- **New Year:** a category of its own for the page you write once a year, one envelope for each year. It opens only with a secret word, and its pages are never in the calendar, the search or the other lists. You find it below the years in **Diary**. An old page gets there with **Move to New Year**
+- **Import from OneNote**, a backup file, pink and evening colors
+
+## How the lock works
+
+- The first device makes a random **diary key**, which locks everything (AES-GCM, 256 bits), and a **diary code** of 28 letters and digits, which opens that key.
+- The code is shown once. It is never sent or saved. Supabase has the key only in a form that the code opens.
+- A new device needs three things: the address of the database, your sign-in, and the diary code. Then you choose a **short code** for that device.
+- The device keeps the key only locked with the short code. It asks for the short code each time you open or refresh the page, and after 15 minutes without a touch. Text you did not save yet stays on the device, locked.
+- The short code is never sent or saved. If you forget it, choose **I forgot the short code** and type your diary code. Each device has its own, and it should not be your New Year word.
+- **If you lose the code and all your devices, nobody can open the diary.** Keep the code in two places.
+- **New Year pages have a second lock**, with a key that your secret word opens. No device keeps that key: New Year closes when you press Close, when you reload the page, and after 5 minutes without a touch.
+- If you forget the secret word, choose **I forgot the word** and type your diary code. So the diary code opens everything: don't keep it where somebody else can find it.
+
+Someone who can see all of GitHub and Supabase still can't read a page. They can see how many pages and photos there are, their sizes, and when
+they were saved. The lock does not protect against:
+
+- someone who uses your device while the diary is open. They can read it, but not the New Year pages while New Year is closed. They do see that the category is there
+- an expert who copies the files of your browser and tries every short code. Six digits are only a million tries; a few words together are much harder
+- someone who can **change** the code in your GitHub account: a changed app could read the diary the next time you open it. Turn on two-step sign-in there
+- another website on the same address. All sites under `<you>.github.io` share one storage in the browser, so their code could reach the locked diary on your device, and read it while it is open. A free GitHub organization gives the diary its own address
+- a lost device where the diary was open. It closes after 15 minutes, but from then on only the short code protects it. Changing the diary code does not change that
+- text you send with **Fix dictation**, which is read by the service that corrects it (below)
+
+## Set it up
+
+You need Node 26 or newer (`nvm use`). There is nothing to install.
+
+### 1. Database
+
+1. Use the Supabase project of your other apps, or a new one. Every name here starts with `diary`.
+2. **SQL Editor → New query**: paste all of [`supabase/schema.sql`](supabase/schema.sql) and run it.
+3. **Authentication → Sign In / Providers**: "Allow new users to sign up" must be **off**.
+4. **Authentication → URL Configuration → Redirect URLs**: add `https://<you>.github.io/<repo>/`. The links in emails need it, such as **Forgot password?**. Signing in works without it.
+
+### 2. Website
+
+1. Push to GitHub, and set **Settings → Pages → Source** to **GitHub Actions**.
+2. **Actions → Publish the website → Run workflow**. It is published only when you press this, not on every push.
+
+### 3. First device, on a computer
+
+1. Open the website. Fill in the Project URL and the publishable key of your database. They are in `supabase.config.json` on this computer, which is not in git, and in Supabase.
+2. Sign in, save the diary code it shows, and choose a short code.
+3. **Settings → Import a folder**: choose the exported OneNote folder. You see what will be added before anything is saved. Importing again adds only what is missing.
+4. Choose the days of the pages whose name and folder don't agree.
+
+To use it without the website, run `npm start` and open http://localhost:4344.
+
+### 4. iPhone
+
+1. Open the site in Safari → **Share → Add to Home Screen**, and open it from there. The icon and Safari don't share what they keep, so set it up only in the icon.
+2. On the computer choose **Settings → Add a device**, send yourself the link, and paste it on the iPhone. Then sign in, type the diary code, and choose a short code.
+
+### 5. Fix dictation (optional)
+
+It needs an API key from [platform.claude.com](https://platform.claude.com): **Settings → Dictation helper**. Set a monthly limit there.
+The key is locked like your pages. When you press the button, the text (or the part you selected) and your list of words go straight from your device to
+Anthropic, not through Supabase. By its [policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) they are normally deleted within 30 days, with some exceptions.
+
+## Good to know
+
+- **Save a backup** makes a zip with readable pages and photos. It needs internet, so that nothing is missing. It is not locked, so keep it in a safe place. New Year pages are in it only while New Year is open. Unpacked, it can be imported again.
+- Supabase makes no backups on the free plan, and pauses a project after a week without activity; press **Restore** in its dashboard.
+- Photos are made smaller (at most 2000 pixels) before they are saved. Keep the OneNote export if you want the originals.
+- When two devices change the same page, the second one can keep both.
+- Signing out removes the diary from the device.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm start` | Build the site and open it at http://localhost:4344 |
+| `npm run dev` | The whole app with a local test database in Docker. Nothing reaches your real diary |
+| `npm test` | Tests of the lock, the import and the database (needs Docker) |
+| `npm run build` | Build the site into `dist/` |
+
+## Layout
+
+```
+app/                  the website
+  lock.js             the diary code, the short code, and the locking of pages and photos
+  data.js, store.js   your diary: opening, saving, and the locked copies on the device
+  supa.js             talks to Supabase
+  notes.js, move.js   import and backup; dates.js reads the day from the name of an old page
+  fix.js              Fix dictation
+  pages.js, app.js    the screens, and what the buttons do
+supabase/schema.sql   tables and privacy rules; safe to run again
+scripts/build.js      builds dist/
+tests/                tests, and a local stand-in for Supabase
+```

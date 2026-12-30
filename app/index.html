@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Only the app's own files run here, and the page can only talk to Supabase and the dictation helper. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; media-src blob:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://*.supabase.co https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>My Diary</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="My Diary">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#f4dcd9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#37121d" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="first.js"></script>
+</head>
+<body>
+  <header id="header" hidden>
+    <nav id="nav" aria-label="Main"></nav>
+    <a id="name" href="#/">My Diary</a>
+    <div class="tail"><button data-do="settings">Settings</button><a class="btn primary" href="#/write">Write</a></div>
+  </header>
+  <p id="offline" hidden>You are offline. You can read, and what you write is kept on this device until you save it.</p>
+  <main id="main"><p class="loading">Opening your diary…</p></main>
+  <dialog id="sheet"></dialog>
+  <dialog id="ask"></dialog>
+  <dialog id="photo" aria-label="Photo"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
