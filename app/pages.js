@@ -1,13 +1,13 @@
 // The screens. Each function returns HTML for the part of the address after '#'.
 import * as data from './data.js';
 import { SHORT_DAY, addDays, addMonths, daysInMonth, isDay, monthKey, monthName, newYearOf, showDay, today, weekdayOf, yearOf } from './dates.js';
-import { MIN_WORD, MOOD_LABEL, WEATHER_LABEL, YEAR, isSecret, isSound } from './rules.js';
+import { MIN_WORD, MOOD_LABEL, VIEW, WEATHER_LABEL, YEAR, isSecret, isSound } from './rules.js';
 import { bare, countWords, esc, filesIn, find, snippet, toHtml, toWriting } from './text.js';
-import { arrow, choice, empty, field, flowerOf, plural, signs, wordField } from './ui.js';
+import { arrow, choice, empty, field, flowerOf, plural, signs, titleOf, viewButtons, wordField } from './ui.js';
 
 const MAX_FOUND = 100;
 const MAX_MEMORIES = 12;
-const LATEST = 3;
+const LATEST = 4;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const NO_DATE = 'none'; // in place of a month, for old pages whose day is not known
 export const ONLY_FAVORITES = 'favorites';
@@ -17,7 +17,7 @@ const nameOf = (page) => page.title || (page.date ? '' : page.origin.name);
 const firstPhoto = (page) => page.files.find((file) => !isSound(file.type));
 
 /** A photo that app.js opens and puts in after the page is drawn. */
-const photo = (file, cls = '') => `<span class="photo ${cls}" data-file="${file.id}" ${file.width ? `style="aspect-ratio: ${file.width} / ${file.height}; --wide: ${file.width}px"` : ''}></span>`;
+const photo = (file, cls = '') => `<span class="photo ${cls} ${file.shown ? 'sized' : ''}" data-file="${file.id}" style="${file.width ? `aspect-ratio: ${file.width} / ${file.height}; --wide: ${file.width}px;` : ''}${file.shown ? `--shown: ${file.shown}px` : ''}"></span>`;
 
 // ---------- home ----------
 
@@ -25,8 +25,8 @@ function memory(page, day) {
   const years = yearOf(day) - yearOf(page.date);
   const picture = firstPhoto(page);
   return `<a class="memory ${flowerOf(page.id)}" href="${pageLink(page)}"><small class="ago">${plural(years, 'year')} ago</small>
-    <strong>${showDay(page.date)}</strong><span class="line">${signs(page)} ${esc(page.title)}</span>
-    ${picture ? photo(picture, 'small') : ''}<p>${snippet(page.text)}</p></a>`;
+    <strong>${showDay(page.date)}</strong><span class="line">${signs(page)} ${titleOf(page)}</span>
+    ${picture ? photo(picture) : ''}<p>${snippet(page.text)}</p></a>`;
 }
 
 export function home(params, drafts) {
@@ -43,40 +43,52 @@ export function home(params, drafts) {
       ${written.length ? `<a class="btn" href="${pageLink(written.at(-1))}">Read today's page</a>` : ''}<a class="btn primary" href="#/write">Write today</a></div>
     ${drafts.length ? `<p class="notice">You have ${plural(drafts.length, 'page')} that ${drafts.length === 1 ? 'is' : 'are'} not saved yet. ${drafts.map((d) => `<a href="#/write/${d.page.id}">${d.page.date ? showDay(d.page.date, SHORT_DAY) : 'Go on writing'}</a>`).join(', ')}</p>` : ''}
     ${unknown ? `<p class="notice">${plural(unknown, 'old page')} ${unknown === 1 ? 'needs' : 'need'} a date. <a href="#/check">Choose ${unknown === 1 ? 'it' : 'them'}</a></p>` : ''}
-    <section class="past"><header><h2>${title}</h2><span>${isExact || !list.length ? '' : 'Nothing on this very day, so here are the days around it'}</span>
-      ${arrow('back', go(-1), 'The day before')}${isToday ? '' : '<a class="link" href="#/">Today</a>'}${arrow('next', go(1), 'The day after')}</header>
+    <div class="parts"><section class="past"><header><h2>${title}</h2><span>${isExact || !list.length ? '' : 'Nothing on this very day, so here are the days around it'}</span>
+      <button class="link" data-do="more-memories" hidden>More</button>${arrow('back', go(-1), 'The day before')}${isToday ? '' : '<a class="link" href="#/">Today</a>'}${arrow('next', go(1), 'The day after')}</header>
       ${list.length ? `<div class="memories">${list.slice(0, MAX_MEMORIES).map((page) => memory(page, day)).join('')}</div>` : empty(pages.length ? 'No pages from this time of the year yet.' : 'Your diary is empty. Write the first page, or import your old diary in Settings.')}</section>
     ${pages.length ? `<section class="lately"><header><h2>Latest pages</h2><button class="link" data-do="random">Open a random page</button></header>
       <div class="rows">${pages.slice(-LATEST).toReversed().map((page) => row(page, { full: true })).join('')}</div>
-      <p class="totals"><b class="n">${pages.length.toLocaleString('en-US')}</b> pages <b class="n">${new Set(pages.map((page) => yearOf(page.date))).size}</b> years <b class="n">${pages.reduce((n, page) => n + page.files.length, 0).toLocaleString('en-US')}</b> photos</p></section>` : ''}
+      <p class="totals"><b class="n">${pages.length.toLocaleString('en-US')}</b> pages <b class="n">${new Set(pages.map((page) => yearOf(page.date))).size}</b> years <b class="n">${pages.reduce((n, page) => n + page.files.length, 0).toLocaleString('en-US')}</b> photos</p></section>` : ''}</div>
   </div>`;
 }
 
 // ---------- the diary: years, months, pages ----------
 
 /** One page in a list. `query` marks what was searched, and `full` shows the month and the year too. */
-function row(page, { query = '', chosen = false, full = false } = {}) {
+export function row(page, { query = '', chosen = false, full = false } = {}) {
   const picture = firstPhoto(page);
   return `<a class="row-page" href="${pageLink(page)}" ${chosen ? 'aria-current="page"' : ''}>
     <span class="date ${flowerOf(page.id)}">${page.date ? `<b>${Number(page.date.slice(8))}</b><small>${showDay(page.date, { weekday: 'short' })}</small>` : '<b>?</b>'}</span>
-    <span class="about"><strong>${full && page.date ? `${showDay(page.date, SHORT_DAY)} ` : ''}${esc(nameOf(page))} ${signs(page)}</strong><small>${snippet(page.text, query)}</small></span>${picture ? photo(picture, 'tiny') : ''}</a>`;
+    <span class="about"><strong>${full && page.date ? `${showDay(page.date, SHORT_DAY)} ` : ''}${page.title ? titleOf(page) : esc(nameOf(page))} ${signs(page)}</strong><small>${snippet(page.text, query)}</small></span>${picture ? photo(picture, 'tiny') : ''}</a>`;
 }
 
-const TO_NEW_YEAR = '<a class="to-new-year" href="#/new-year">New Year</a>';
+const TO_NEW_YEAR = '<a class="to-new-year" href="#/new-year" title="New Year"><span>New Year</span></a>';
 
-function years(chosen) {
+const decadeOf = (year) => `${year.slice(0, 3)}0s`;
+const SHORT_MONTH = 3; // letters of a month that stay when the lists are narrow
+
+/** Decades, the years in them, and their months. `openPage` is the page that is shown alone, while the lists are narrow. */
+function years(chosen, openPage) {
   const count = new Map();
   for (const page of data.dated()) count.set(monthKey(page.date), (count.get(monthKey(page.date)) ?? 0) + 1);
-  const list = [...new Set([...count.keys()].map((month) => month.slice(0, 4)))].toReversed();
+  const months = [...count.keys()];
+  const list = [...new Set(months.map((month) => month.slice(0, 4)))].toReversed();
   const unknown = data.undated().length;
   const item = (key, label, n) => `<a href="#/diary/${key}" ${key === chosen ? 'aria-current="true"' : ''}><span>${label}</span><small>${n}</small></a>`;
-  return `<nav class="years" aria-label="Years and months">${list.map((year) => `<details ${chosen?.startsWith(year) ? 'open' : ''} name="year"><summary class="${flowerOf(year)}">${year}</summary>
-    ${[...count.keys()].filter((month) => month.startsWith(year)).map((month) => item(month, monthName(Number(month.slice(5))), count.get(month))).join('')}</details>`).join('')}
-    ${unknown ? item(NO_DATE, 'No date yet', unknown) : ''}${TO_NEW_YEAR}</nav>`;
+  const monthItem = (month) => { const name = monthName(Number(month.slice(5))); return item(month, `${name.slice(0, SHORT_MONTH)}<span class="rest">${name.slice(SHORT_MONTH)}</span>`, count.get(month)); };
+  const yearItem = (year) => `<details class="year" ${chosen?.startsWith(year) ? 'open' : ''} name="year"><summary class="${flowerOf(year)}">${year}</summary>${months.filter((month) => month.startsWith(year)).map(monthItem).join('')}</details>`;
+  const decadeItem = (decade) => {
+    const inside = list.filter((year) => decadeOf(year) === decade);
+    const total = months.filter((month) => decadeOf(month) === decade).reduce((n, month) => n + count.get(month), 0);
+    return `<details class="decade" ${chosen && decadeOf(chosen) === decade ? 'open' : ''} name="decade"><summary><span>${decade}</span><small>${total}</small></summary>${inside.map(yearItem).join('')}</details>`;
+  };
+  return `<nav class="years" aria-label="Years and months">${openPage ? `<button class="icon" data-do="view" data-view="${VIEW.LISTS}" data-id="${openPage.id}" aria-label="Show the lists" title="Show the lists">»</button>` : ''}
+    ${[...new Set(list.map(decadeOf))].map(decadeItem).join('')}
+    ${unknown ? item(NO_DATE, 'No date<span class="rest"> yet</span>', unknown) : ''}${TO_NEW_YEAR}</nav>`;
 }
 
 const pagesOf = (month) => (month === NO_DATE ? data.undated() : data.inMonth(month));
-const titleOf = (month) => (month === NO_DATE ? 'No date yet' : `${monthName(Number(month.slice(5)))} ${month.slice(0, 4)}`);
+const monthTitle = (month) => (month === NO_DATE ? 'No date yet' : `${monthName(Number(month.slice(5)))} ${month.slice(0, 4)}`);
 
 /** The text of a page with its photos. Photos without a place in the text come last. */
 function wordsOf(page) {
@@ -87,29 +99,30 @@ function wordsOf(page) {
   return `<div class="words">${toHtml(page.text, show)}${others.length ? `<div class="photos">${others.map((file) => photo(file)).join('')}</div>` : ''}</div>`;
 }
 
-function paper(page) {
+function paper(page, view) {
   const order = page.date ? data.dated() : data.undated();
   const at = order.findIndex((other) => other.id === page.id);
-  return `<article class="paper"><header><div class="turn">${order[at - 1] ? arrow('back', pageLink(order[at - 1]), 'The page before') : ''}${order[at + 1] ? arrow('next', pageLink(order[at + 1]), 'The next page') : ''}</div>
-    <h1>${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${esc(page.date ? page.title : page.origin.folder)}</p></header>
+  return `<article class="paper" data-id="${page.id}"><header><div class="turn">${viewButtons(page.id, Object.values(VIEW), view)}${order[at - 1] ? arrow('back', pageLink(order[at - 1]), 'The page before') : ''}${order[at + 1] ? arrow('next', pageLink(order[at + 1]), 'The next page') : ''}</div>
+    <h1>${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${page.date ? titleOf(page) : esc(page.origin.folder)}</p></header>
     ${page.date ? '' : '<p class="notice">The day of this page is not known. <a href="#/check">Choose it</a></p>'}
     ${wordsOf(page)}
     <footer><small>${plural(countWords(page.text), 'word')}</small><button class="btn" data-do="favorite" data-id="${page.id}" aria-pressed="${page.favorite}">${page.favorite ? 'A favorite' : 'Add to favorites'}</button>
-      <button class="btn" data-do="delete-page" data-id="${page.id}">Delete</button><a class="btn primary" href="#/write/${page.id}">Edit</a><button class="link move" data-do="to-new-year" data-id="${page.id}">Move to New Year</button></footer></article>`;
+      <button class="btn" data-do="delete-page" data-id="${page.id}">Delete</button><a class="btn primary" href="#/write/${page.id}">Edit</a></footer></article>`;
 }
 
-/** Three columns on a computer. On a phone only the last one that was chosen is on the screen. */
-export function diary(month, page) {
+/** Three columns on a computer. The lists are narrow when `view` gives the room to the page. On a phone only the last one that was chosen is on the screen. */
+export function diary(month, page, view) {
   const latest = data.past().at(-1) ?? data.dated().at(-1);
   if (!latest && !data.undated().length) return `<div class="page">${empty('Your diary is empty. Write the first page, or import your old diary in Settings.')}<p class="alone">${TO_NEW_YEAR}</p></div>`;
   const shown = month ?? (latest ? monthKey(latest.date) : NO_DATE);
   const list = pagesOf(shown);
   const level = page ? 'page' : month ? 'month' : 'years';
-  const open = page ?? (month ? null : list.at(-1));
-  return `<div class="page book" data-level="${level}">
-    ${years(shown)}
-    <section class="month"><header><a class="link up" href="#/diary">All months</a><h2>${titleOf(shown)}</h2></header><div class="rows">${list.map((one) => row(one, { chosen: one.id === open?.id })).join('') || empty('No pages in this month.')}</div></section>
-    <section class="reading"><a class="link up" href="#/diary/${shown}">${titleOf(shown)}</a>${open ? paper(open) : empty('Choose a page to read.')}</section></div>`;
+  const open = page ?? (month ? data.lastRead(list) : list.at(-1));
+  const shownAs = open ? view : VIEW.LISTS;
+  return `<div class="page book" data-level="${level}" data-view="${shownAs}">
+    ${years(shown, shownAs === VIEW.LISTS ? null : open)}
+    <section class="month"><header><a class="link up" href="#/diary">All months</a><h2>${monthTitle(shown)}</h2></header><div class="rows">${list.map((one) => row(one, { chosen: one.id === open?.id })).join('') || empty('No pages in this month.')}</div></section>
+    <section class="reading"><a class="link up" href="#/diary/${shown}">${monthTitle(shown)}</a>${open ? paper(open, shownAs) : empty('Choose a page to read.')}</section></div>`;
 }
 export const monthOfPage = (page) => (page.date ? monthKey(page.date) : NO_DATE);
 
@@ -136,27 +149,20 @@ export function newYears(drafts) {
   const envelope = (page) => `<a class="envelope ${flowerOf(String(page.year))}" href="${pageLink(page)}"><b>${page.year}</b></a>`;
   return `<div class="page new-years"><div class="top"><h1>New Year</h1><a class="link" href="#/new-year?word=new">Change the word</a><button class="btn" data-do="close-new-year">Close</button></div>
     ${drafts.length ? `<p class="notice">Not saved yet: ${drafts.map(({ page }) => `<a href="#/write/${page.id}">${page.year}</a>`).join(', ')}</p>` : ''}
-    <div class="envelopes">${[...list, ...drafts.map((draft) => draft.page)].some((page) => page.year === next) ? '' : `<a class="envelope next" href="#/write?new-year=${next}"><b>${next}</b><span>Write this year's page</span></a>`}${list.map(envelope).join('')}</div>
-    ${list.length ? '' : '<p class="tip">To bring an old New Year page here, open it in the diary and choose <b>Move to New Year</b>.</p>'}</div>`;
+    <div class="envelopes">${[...list, ...drafts.map((draft) => draft.page)].some((page) => page.year === next) ? '' : `<a class="envelope next" href="#/write?new-year=${next}"><b>${next}</b><span>Write this year's page</span></a>`}${list.map(envelope).join('')}</div></div>`;
 }
 
-export function newYearPage(page) {
+export function newYearPage(page, view) {
+  const shownAs = view === VIEW.FULL ? VIEW.FULL : VIEW.MIDDLE; // there are no lists here
   const list = data.newYears();
   const at = list.findIndex((other) => other.id === page.id);
-  return `<div class="page new-year-page"><a class="link back" href="#/new-year">All years</a><article class="paper"><header><div class="turn">${list[at + 1] ? arrow('back', pageLink(list[at + 1]), 'The year before') : ''}${list[at - 1] ? arrow('next', pageLink(list[at - 1]), 'The next year') : ''}</div>
+  return `<div class="page new-year-page" data-view="${shownAs}"><a class="link back" href="#/new-year">All years</a><article class="paper" data-id="${page.id}"><header><div class="turn">${viewButtons(page.id, [VIEW.MIDDLE, VIEW.FULL], shownAs)}${list[at + 1] ? arrow('back', pageLink(list[at + 1]), 'The year before') : ''}${list[at - 1] ? arrow('next', pageLink(list[at - 1]), 'The next year') : ''}</div>
     <h1>${page.year}</h1><p class="line">${signs(page)} ${esc(page.title)}</p>${page.date ? `<small>Written on ${showDay(page.date)}</small>` : ''}</header>
     ${wordsOf(page)}
-    <footer><small>${plural(countWords(page.text), 'word')}</small><button class="btn" data-do="delete-page" data-id="${page.id}">Delete</button><a class="btn primary" href="#/write/${page.id}">Edit</a><button class="link move" data-do="to-diary" data-id="${page.id}">Move to the diary</button></footer></article></div>`;
+    <footer><small>${plural(countWords(page.text), 'word')}</small><button class="btn" data-do="delete-page" data-id="${page.id}">Delete</button><a class="btn primary" href="#/write/${page.id}">Edit</a></footer></article></div>`;
 }
 
 const yearField = (value) => field('Year', 'year', { type: 'number', value, required: true, attrs: `min="${YEAR.MIN}" max="${YEAR.MAX}" inputmode="numeric"` });
-
-/** The question before a page moves to New Year. The year comes from its day, or from the name of an old page. */
-export function moveForm(page) {
-  const year = page.date ? newYearOf(page.date) : `${page.origin.folder} ${page.origin.name}`.match(/\b(19|20)\d\d\b/g)?.at(-1) ?? '';
-  return `<p>The page and its photos get the lock of New Year. They are no longer in the calendar, the search or your other lists.</p>
-    <form data-form="move" data-id="${page.id}">${yearField(year)}<footer><button class="btn primary">Move it</button></footer></form>`;
-}
 
 // ---------- calendar ----------
 
@@ -170,7 +176,7 @@ export function calendar(params) {
     const day = `${month}-${String(n).padStart(2, '0')}`;
     const here = list.filter((page) => page.date === day);
     const picture = here.map(firstPhoto).find(Boolean);
-    const inner = `<b>${n}</b>${here.map(signs).join('')}${picture ? photo(picture, 'fill') : ''}${here.map((page) => `<span>${esc(page.title || bare(page.text).slice(0, 90))}</span>`).join('')}`;
+    const inner = `<b>${n}</b>${here.map(signs).join('')}${picture ? photo(picture, 'fill') : ''}${here.map((page) => `<span>${page.title ? titleOf(page) : esc(bare(page.text).slice(0, 90))}</span>`).join('')}`;
     const cls = `day ${flowerOf(day)} ${here.length ? 'busy' : ''} ${picture ? 'pictured' : ''} ${day === today() ? 'today' : ''} ${day > today() ? 'future' : ''}`;
     const label = `${showDay(day)}, ${here.length ? plural(here.length, 'page') : 'write a page'}`;
     cells.push(`<a class="${cls}" href="${here.length ? pageLink(here[0]) : `#/write?date=${day}`}" aria-label="${label}">${inner}</a>`);

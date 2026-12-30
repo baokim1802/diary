@@ -57,7 +57,8 @@ export const fromWriting = (text, files) => text.replace(/\[photo (\d+)\]/g, (ma
 // ---------- search ----------
 
 const NO_ACCENTS = /^[\x00-\x7f]*$/;
-const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+/** Small letters without accents. */
+export const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 const exact = (s) => s.normalize('NFC').toLowerCase();
 
 /** "mua" finds mưa, mùa and mua. "mưa" finds only mưa. Returns { at, length } in the text, or null. */

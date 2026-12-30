@@ -1,5 +1,6 @@
 // Small building blocks shared by all pages.
-import { MIN_WORD, MOOD_LABEL, WEATHER_LABEL } from './rules.js';
+import { hasPlace } from './places.js';
+import { MIN_WORD, MOOD_LABEL, VIEW, WEATHER_LABEL } from './rules.js';
 import { esc } from './text.js';
 
 export const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
@@ -41,10 +42,21 @@ const ARROW = { back: 'M10 2 4 8l6 6', next: 'm6 2 6 6-6 6' };
 /** A round < or > link. */
 export const arrow = (way, href, label) => `<a class="arrow ${flowerOf(label)}" href="${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${ARROW[way]}"/></svg></a>`;
 
+const VIEW_BUTTON = {
+  [VIEW.LISTS]: ['M1.5 2.5h13v11h-13zM5 2.5v11M8.5 2.5v11', 'Show the lists'],
+  [VIEW.MIDDLE]: ['M4.5 2.5h7v11h-7zM1 5v6M15 5v6', 'Page in the middle'],
+  [VIEW.FULL]: ['M9.5 1.5h5v5M14.5 1.5l-5 5M6.5 14.5h-5v-5M1.5 14.5l5-5', 'Use the whole screen'],
+};
+/** The buttons that choose how a page is shown. `views` are the ones that make sense for this page. */
+export const viewButtons = (id, views, chosen) => `<div class="views" role="group" aria-label="How the page is shown">${views.map((view) => { const [icon, label] = VIEW_BUTTON[view]; return `<button data-do="view" data-view="${view}" data-id="${id}" aria-pressed="${view === chosen}" aria-label="${label}" title="${label}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${icon}"/></svg></button>`; }).join('')}</div>`;
+
 export const empty = (text) => `<p class="empty">${text}</p>`;
 
 /** The weather and the mood of a page as small pictures. */
 export const signs = (page) => [WEATHER_LABEL[page.weather], MOOD_LABEL[page.mood]].filter(Boolean).map(([sign, label]) => `<span class="sign" role="img" aria-label="${label}" title="${label}">${sign}</span>`).join('') + (page.favorite ? '<i class="heart" role="img" aria-label="Favorite"></i>' : '');
+
+/** The title of a page as HTML. A place gets a pin. */
+export const titleOf = (page) => (hasPlace(page) ? `<span class="place">${esc(page.title)}</span>` : esc(page.title));
 
 // ---------- form fields ----------
 

@@ -1,10 +1,12 @@
 // The lock, the dates, the import and backup form, the search and the dictation helper.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import * as cityFile from '../app/cities.js';
 import { addMonths, daysInMonth, isDay, makeDay, newYearOf, readName } from '../app/dates.js';
 import { CHANGE, MAX_LETTERS, compare, fixDictation } from '../app/fix.js';
 import { OPENS, changeCode, createVault, lock, lockForDevice, lockWithWord, makeCode, newYearKey, openWithWord, readCode, showCode, unlock } from '../app/lock.js';
 import { backupNames, backupText, placeFiles, readFolder } from '../app/notes.js';
+import { WORLD, citiesLike, citiesNamed, groupPins, hasPlace, inheritSpot, placesOf, readCities, toMap, toSpot, withSpot } from '../app/places.js';
 import { FILE_TYPE, WEATHER, emptyPage } from '../app/rules.js';
 import { esc, fileMark, find, fromWriting, snippet, toHtml, toWriting } from '../app/text.js';
 import { createZip } from '../app/zip.js';
@@ -127,13 +129,14 @@ test('reads a page from OneNote', async () => {
 });
 
 test('a backup can be imported again without a loss', async () => {
-  const page = { ...emptyPage('2012-02-19'), id: 'aaaaaaaa-1', title: 'Đà Lạt: "vui"', text: `một\n${fileMark('f1')}\nhai`, weather: WEATHER.SUNNY, mood: 'happy', favorite: true, files: [{ id: 'f1', type: FILE_TYPE.JPEG }, { id: 'f2', type: FILE_TYPE.PNG }] };
+  const page = { ...emptyPage('2012-02-19'), id: 'aaaaaaaa-1', title: 'Đà Lạt: "vui"', text: `một\n${fileMark('f1')}\nhai`, weather: WEATHER.SUNNY, mood: 'happy', favorite: true, files: [{ id: 'f1', type: FILE_TYPE.JPEG, shown: 320 }, { id: 'f2', type: FILE_TYPE.PNG }] };
   const { path, files } = backupNames(page);
   const { found, attachments } = await readFolder([file(path, backupText(page)), ...files.map((f) => file(f.path, 'x'))]);
-  const [{ page: back, embeds }] = found;
+  const [{ page: back, embeds, sizes }] = found;
   for (const name of ['date', 'title', 'weather', 'mood', 'favorite']) assert.equal(back[name], page[name], name);
   assert.equal(back.origin.id, page.id);
   assert.equal(embeds.filter((name) => attachments.has(name)).length, 2);
+  assert.deepEqual(sizes, [320, null]);
   assert.equal(placeFiles(back.text, ['f1', 'f2']), `${page.text}\n${fileMark('f2')}`);
 });
 
@@ -208,4 +211,45 @@ test('shows which words changed', () => {
   assert.equal(parts.filter((p) => p.kind !== CHANGE.NEW).map((p) => p.text).join(''), 'đi rét len chơi');
   assert.equal(parts.filter((p) => p.kind !== CHANGE.GONE).map((p) => p.text).join(''), 'đi Redlands chơi');
   assert.deepEqual(compare('', ''), []);
+});
+
+const written = (title, more) => ({ ...emptyPage('2017-04-03'), title, ...more });
+
+test('the places of the pages', () => {
+  const spots = [{ name: 'Đà Lạt', lat: 11.95, lon: 108.44 }];
+  const list = placesOf([written('sg'), written('SG '), written('đà  lạt'), written(''), written('x'.repeat(31)), written('Redlands', { year: 2017 }), written('Chino', { date: null })], spots);
+  assert.deepEqual(list.map(({ name, pages, spot }) => [name, pages.length, spot?.lat ?? null]), [['sg', 2, null], ['đà lạt', 1, 11.95]]);
+  assert.ok(!hasPlace(written('Redlands', { year: 2017 }))); // a New Year page never shows where it was written
+});
+
+test('a new name keeps the spot', () => {
+  const [old, right] = [{ name: 'ĐL', lat: 1, lon: 2 }, { name: 'Đà Lạt', lat: 3, lon: 4 }];
+  assert.deepEqual(inheritSpot([old], ['x', 'ĐL'], 'Đà Lạt'), [old, { ...right, lat: 1, lon: 2 }]);
+  const both = [old, right];
+  assert.equal(inheritSpot(both, ['ĐL'], 'Đà Lạt'), both);
+  assert.deepEqual(inheritSpot([], ['ĐL'], 'Đà Lạt'), []);
+  assert.deepEqual(withSpot(both, 'đl', null), [right]);
+  assert.deepEqual(withSpot([old], 'ĐL', { lat: 5, lon: 6 }), [{ name: 'ĐL', lat: 5, lon: 6 }]);
+});
+
+test('finds cities by name', () => {
+  const cities = readCities(cityFile);
+  const labels = (name) => citiesNamed(cities, name).map((city) => city.label);
+  assert.equal(labels('Redlands')[0], 'Redlands, California, United States');
+  assert.deepEqual(labels('da lat'), labels('Đà Lạt'));
+  assert.equal(labels('Sài Gòn').length, 1);
+  assert.deepEqual(labels('Tokyo, Japan'), ['Tokyo, Tokyo, Japan']);
+  assert.deepEqual([...labels('ĐL'), ...labels('')], []);
+  assert.ok(citiesLike(cities, 'san d', 5).some((city) => city.name === 'San Diego'));
+  assert.deepEqual(citiesLike(cities, ' ', 5), []);
+});
+
+test('the flat map', () => {
+  const spot = { lat: 34.06, lon: -117.18 };
+  const back = toSpot(toMap(spot));
+  assert.ok(Math.abs(back.lat - spot.lat) < 1e-6 && Math.abs(back.lon - spot.lon) < 1e-6);
+  const { x, y } = toMap(spot);
+  assert.ok(x > 0 && x < WORLD.width / 2 && y > 0 && y < WORLD.height / 2);
+  const groups = groupPins([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 100, y: 0 }], 50);
+  assert.deepEqual(groups.map((group) => group.pins.length), [2, 1]);
 });

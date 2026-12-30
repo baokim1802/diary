@@ -4,13 +4,15 @@ A diary for the web and iPhone that only you can read. Every page and photo is l
 [Supabase](https://supabase.com) project stores only the locked form.
 
 - **Home:** what you wrote on this day in other years (or on the days around it), your latest pages, and a button for a random page
-- **Diary:** like a notebook: years, the months in them, the pages of a month, and the page you read
+- **Diary:** like a notebook: decades that fold, the years and months in them, the pages of a month, and the page you read. Three buttons on the page show it next to the lists, in the middle, or on the whole screen with narrow lists. A month or a year opens at the page you read there last on this device, or at its first page
 - **Calendar:** a month at a glance with the first words or a photo of each day. Press an empty day to write for it
+- **Map:** a flower on each place you wrote from, larger when it has more pages. Press one to see its pages. A place is the title of a page, when it is short. **Find places on the map** looks the names up in a list of cities, and for a small town you press the spot yourself. The list of places also corrects a name on all of its pages at once, such as ĐL to Đà Lạt. No map service is used: the map and the cities are files of the app, and your places are locked like your pages
 - **Search:** without accents "mua" finds mưa, mùa and mua. With accents "mưa" finds only mưa
+- **Photos:** press one to see it large. Drag its corner to change its size on the page
 - **Write:** title or place, weather, mood, photos, and favorites. What you type is kept on the device at once, also without internet, until you press Save
 - **Words and Fix dictation:** a list of names and words that dictation gets wrong, and a button that corrects the text with it. You see each change before you use it
 - **Letters to yourself:** a page can have a day that is still to come. It stays out of "Latest pages" until then
-- **New Year:** a category of its own for the page you write once a year, one envelope for each year. It opens only with a secret word, and its pages are never in the calendar, the search or the other lists. You find it below the years in **Diary**. An old page gets there with **Move to New Year**
+- **New Year:** a category of its own for the page you write once a year, one envelope for each year. It opens only with a secret word, and its pages are never in the calendar, the search or the other lists. You find it below the years in **Diary**. Old ones get there with the import, while New Year is open
 - **Import from OneNote**, a backup file, pink and evening colors
 
 ## How the lock works
@@ -97,7 +99,11 @@ app/                  the website
   notes.js, move.js   import and backup; dates.js reads the day from the name of an old page
   fix.js              Fix dictation
   pages.js, app.js    the screens, and what the buttons do
+  map.js, places.js   the map and the names of places; world.js and cities.js are its outlines and cities
 supabase/schema.sql   tables and privacy rules; safe to run again
 scripts/build.js      builds dist/
+scripts/make-map.js   makes world.js and cities.js again from newer data
 tests/                tests, and a local stand-in for Supabase
 ```
+
+The outlines of the map are from [Natural Earth](https://www.naturalearthdata.com) (public domain). The cities are from [GeoNames](https://www.geonames.org) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

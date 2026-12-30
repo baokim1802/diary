@@ -11,7 +11,7 @@ const HIDDEN = /(^|\/)\./; // folders such as .obsidian
 const DETAILS = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 const DETAIL = { ONENOTE_ID: 'onenote-id', ID: 'diary-id', DATE: 'date', TITLE: 'title', WEATHER: 'weather', MOOD: 'mood', FAVORITE: 'favorite', NEW_YEAR: 'new-year' };
 const SIGNS = [[/☀\uFE0F?/gu, WEATHER.SUNNY], [/☁\uFE0F?/gu, WEATHER.CLOUDY], [/☂\uFE0F?/gu, WEATHER.RAINY]];
-const EMBED = /\n?(?:!\[\[([^\]|]+)(?:\|[^\]]*)?\]\]|!\[[^\]]*\]\(<?([^)>]+)>?\))[ \t]*\n?/g; // with the line it stands on
+const EMBED = /\n?(?:!\[\[([^\]|]+)(?:\|(\d+)?[^\]]*)?\]\]|!\[[^\]]*\]\(<?([^)>]+)>?\))[ \t]*\n?/g; // with the line it stands on. A number after | is the width of the photo
 
 function readDetails(text) {
   const found = text.match(DETAILS);
@@ -40,7 +40,7 @@ const decode = (name) => { try { return decodeURIComponent(name); } catch { retu
 
 /**
  * Finds the pages in the chosen files. `files` are File objects with a path.
- * Returns { found, others, attachments }: `found` has { page, embeds } where the text still has a place for each file name,
+ * Returns { found, others, attachments }: `found` has { page, embeds, sizes } where the text still has a place for each file name,
  * and `others` the pages that don't belong to the diary.
  */
 export async function readFolder(files) {
@@ -52,9 +52,10 @@ export async function readFolder(files) {
     const name = folders.pop().replace(PAGE_FILE, '');
     const { details, text } = readDetails(await file.text());
     const embeds = [];
-    const body = cleanText(text.replace(EMBED, (all, link, address) => { embeds.push(decode(link ?? address).split('/').at(-1).trim().normalize('NFC')); return `\n${placeOf(embeds.length - 1)}\n`; }));
+    const sizes = [];
+    const body = cleanText(text.replace(EMBED, (all, link, width, address) => { sizes.push(Number(width) || null); embeds.push(decode(link ?? address).split('/').at(-1).trim().normalize('NFC')); return `\n${placeOf(embeds.length - 1)}\n`; }));
     const hasId = Boolean(details[DETAIL.ONENOTE_ID] || details[DETAIL.ID]);
-    found.push({ hasId, page: { ...pageFrom(details, name, folders, path), text: body.replace(/\n{3,}/g, '\n\n') }, embeds });
+    found.push({ hasId, page: { ...pageFrom(details, name, folders, path), text: body.replace(/\n{3,}/g, '\n\n') }, embeds, sizes });
   }
   // Among exported pages, a page without an id is not from the diary, such as the welcome note of the export app.
   const isExport = found.some((one) => one.hasId);
@@ -96,7 +97,7 @@ export function backupNames(page) {
 
 export function backupText(page) {
   const { files } = backupNames(page);
-  const nameOf = new Map(files.map(({ file, path }) => [file.id, path.split('/').at(-1)]));
+  const nameOf = new Map(files.map(({ file, path }) => [file.id, `${path.split('/').at(-1)}${file.shown ? `|${file.shown}` : ''}`]));
   const details = {
     [DETAIL.ID]: page.id, [DETAIL.ONENOTE_ID]: page.origin?.id, [DETAIL.DATE]: page.date, [DETAIL.TITLE]: page.title && JSON.stringify(page.title),
     [DETAIL.WEATHER]: page.weather, [DETAIL.MOOD]: page.mood, [DETAIL.FAVORITE]: page.favorite || null, [DETAIL.NEW_YEAR]: page.year,

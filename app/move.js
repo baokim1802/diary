@@ -56,16 +56,16 @@ export async function importFolder(files, tell, agree) {
 }
 
 /** Locks the photos of one old page and puts them in their places. A file that can't be used is named in `left`. */
-async function withFiles({ page, embeds }, attachments, left) {
+async function withFiles({ page, embeds, sizes }, attachments, left) {
   const files = [];
   const ids = [];
-  for (const name of embeds) {
+  for (const [i, name] of embeds.entries()) {
     const file = attachments.get(name);
     let id = null;
     if (!file) left.push(`${page.origin.name}: the file "${name}" is not in the folder`);
     else if (!await typeOf(file)) left.push(`${page.origin.name}: "${name}" is not a photo or an MP3`);
     else {
-      try { const added = await data.addFile(file, isSecret(page)); files.push(added); id = added.id; } catch (err) { left.push(`${page.origin.name}: ${err.message}`); }
+      try { const added = await data.addFile(file, isSecret(page)); files.push(sizes[i] ? { ...added, shown: sizes[i] } : added); id = added.id; } catch (err) { left.push(`${page.origin.name}: ${err.message}`); }
     }
     ids.push(id);
   }

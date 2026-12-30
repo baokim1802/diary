@@ -5,9 +5,11 @@ import { compare, CHANGE, fixDictation } from './fix.js';
 import { isDay, today } from './dates.js';
 import { codeFrom, openDevice, setupLink } from './login.js';
 import { makeCode, showCode } from './lock.js';
+import * as map from './map.js';
 import * as pages from './pages.js';
-import { emptyPage, isSecret, isSound } from './rules.js';
-import { HTTP } from './supa.js';
+import { tidy } from './places.js';
+import { VIEW, emptyPage, isSecret, isSound } from './rules.js';
+import { HTTP, isOffline } from './supa.js';
 import { esc, fromWriting, toWriting } from './text.js';
 import { ask, closeSheet, field, hideToast, openSheet, plural, toast } from './ui.js';
 
@@ -19,12 +21,14 @@ const LOCK_AFTER_MS = 15 * 60_000; // the whole diary closes after this time and
 const CHECK_MS = 10_000; // how often the app looks if it is time to close
 const THEME_KEY = 'diary:theme';
 const THEMES = [['', 'Like my device'], ['light', 'Pink'], ['dark', 'Evening']];
+const VIEW_KEY = 'diary:view';
 const SCENES = ['prince', 'watching', 'moon', 'reading', 'glass', 'vase', 'planet', 'letter']; // rose-scene-….svg
-const NAV = [['', 'Home'], ['diary', 'Diary'], ['calendar', 'Calendar'], ['search', 'Search'], ['words', 'Words']];
-const PLACE = { HOME: '', DIARY: 'diary', PAGE: 'page', CALENDAR: 'calendar', SEARCH: 'search', CHECK: 'check', WORDS: 'words', WRITE: 'write', NEW_YEAR: 'new-year' };
+const NAV = [['', 'Home'], ['diary', 'Diary'], ['calendar', 'Calendar'], ['map', 'Map'], ['search', 'Search'], ['words', 'Words']];
+const PLACE = { HOME: '', DIARY: 'diary', PAGE: 'page', CALENDAR: 'calendar', MAP: 'map', SEARCH: 'search', CHECK: 'check', WORDS: 'words', WRITE: 'write', NEW_YEAR: 'new-year' };
 
 const $ = (selector) => document.querySelector(selector);
 const main = () => $('#main');
+const isVisible = (el) => el.offsetParent !== null; // on a phone only one column is on the screen
 
 // ---------- addresses ----------
 
@@ -34,6 +38,7 @@ function address() {
   return { place, id, params: new URLSearchParams(query) };
 }
 const pathOf = (page) => `${isSecret(page) ? PLACE.NEW_YEAR : PLACE.PAGE}/${page.id}`;
+const chosenView = () => localStorage.getItem(VIEW_KEY) ?? VIEW.LISTS;
 const go = (path) => { if (location.hash === `#/${path}`) show(); else location.hash = `#/${path}`; };
 
 let writing = null; // the page that is being written: { page, version, beforeFix }
@@ -45,9 +50,10 @@ async function show() {
   const [secret, usual] = [true, false].map((wanted) => drafts.filter((draft) => isSecret(draft.page) === wanted));
   const html = {
     [PLACE.HOME]: () => pages.home(params, usual),
-    [PLACE.DIARY]: () => pages.diary(id),
-    [PLACE.PAGE]: () => { const page = data.pages.get(id); return page ? pages.diary(pages.monthOfPage(page), page) : pages.diary(); },
+    [PLACE.DIARY]: () => pages.diary(id, null, chosenView()),
+    [PLACE.PAGE]: () => { const page = data.pages.get(id); return page ? pages.diary(pages.monthOfPage(page), page, chosenView()) : pages.diary(null, null, chosenView()); },
     [PLACE.CALENDAR]: () => pages.calendar(params),
+    [PLACE.MAP]: map.screen,
     [PLACE.SEARCH]: () => pages.search(params),
     [PLACE.CHECK]: pages.check,
     [PLACE.WORDS]: pages.words,
@@ -60,8 +66,12 @@ async function show() {
   $('#nav').innerHTML = NAV.map(([path, name]) => `<a href="#/${path}" ${path === current ? 'aria-current="page"' : ''}>${name}</a>`).join('');
   document.documentElement.style.setProperty('--scene', `url(rose-scene-${SCENES[Math.floor(Math.random() * SCENES.length)]}.svg)`);
   $('#offline').hidden = data.isOnline;
-  $('.row-page[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  document.querySelectorAll('.row-page[aria-current], .years [aria-current]').forEach((el) => el.scrollIntoView({ block: 'nearest' }));
   showFiles();
+  offerMore();
+  const read = $('.book .paper');
+  if (id && read && isVisible(read)) await data.rememberRead(data.pages.get(read.dataset.id));
+  if (place === PLACE.MAP) await map.start(showFiles);
 }
 
 // ---------- New Year ----------
@@ -71,7 +81,7 @@ function newYear(id, params, drafts) {
   if (params.get('word') === 'new') return pages.secretWord(false);
   if (!data.isNewYearOpen()) return pages.closedNewYear();
   const page = data.newYear.get(id);
-  return page ? pages.newYearPage(page) : pages.newYears(drafts);
+  return page ? pages.newYearPage(page, chosenView()) : pages.newYears(drafts);
 }
 
 async function closeNewYear() {
@@ -115,17 +125,27 @@ async function closeIdle() {
   }
 }
 
+// ---------- home ----------
+
+/** Shows the button More when not all cards fit on the screen. */
+function offerMore() {
+  const box = $('.memories');
+  if (box) $('[data-do=more-memories]').hidden = box.scrollHeight <= box.clientHeight + 1;
+}
+
 // ---------- photos ----------
 
 const urls = new Map(); // id -> the address of an opened photo
 const MAX_OPEN = 80; // opened photos to keep in memory
+const GRIP = '<span class="grip" title="Drag to change the size"></span>';
+const MIN_SHOWN = 80; // pixels: a smaller photo is hard to grab again
 
 async function openFile(el) {
   const file = [...(writing?.page.files ?? []), ...[...data.pages.values(), ...data.newYear.values()].flatMap((page) => page.files)].find((f) => f.id === el.dataset.file);
   if (!file) return;
   try {
     if (!urls.has(file.id)) urls.set(file.id, URL.createObjectURL(await data.openFile(file)));
-    el.innerHTML = isSound(file.type) ? `<audio controls src="${urls.get(file.id)}"></audio>` : `<img src="${urls.get(file.id)}" alt="">`;
+    el.innerHTML = isSound(file.type) ? `<audio controls src="${urls.get(file.id)}"></audio>` : `<img src="${urls.get(file.id)}" alt="">${el.matches('.photos .photo') ? GRIP : ''}`;
     el.classList.add(isSound(file.type) ? 'sound' : 'here');
   } catch {
     el.classList.add('missing');
@@ -138,6 +158,43 @@ function showFiles() {
   if (urls.size > MAX_OPEN) dropPhotos();
   document.querySelectorAll('[data-file]:empty').forEach((el) => seen.observe(el));
 }
+
+let sizing = null; // the photo that gets another size: { el, from, wide, before, shown }
+
+function startSizing(e) {
+  const el = e.target.closest('.photo');
+  sizing = { el, from: e.clientX, wide: el.offsetWidth, before: el.style.getPropertyValue('--shown') };
+  document.body.classList.add('sizing');
+}
+function changeSize(e) {
+  const { el, from, wide } = sizing;
+  sizing.shown = Math.round(Math.max(MIN_SHOWN, Math.min(el.parentElement.clientWidth, wide + e.clientX - from)));
+  setSize(el, `${sizing.shown}px`);
+}
+function setSize(el, shown) {
+  el.classList.toggle('sized', Boolean(shown));
+  el.style.setProperty('--shown', shown);
+}
+/** Saves the new size with the page. The photo goes back to its old size when that fails or when `isKept` is false. */
+async function stopSizing(isKept) {
+  const { el, wide, shown, before } = sizing;
+  sizing = null;
+  document.body.classList.remove('sizing');
+  if (!shown || shown === wide) return;
+  if (!isKept) return setSize(el, before);
+  const { id } = el.closest('.paper').dataset;
+  try {
+    if (await data.getDraft(id)) throw new Error('This page has text that you did not save yet. Choose Edit, then save it or undo the changes.');
+    await sizesSaved?.catch(() => {}); // its own problem is shown already
+    const page = data.pageOf(id);
+    sizesSaved = data.savePage({ ...page, files: page.files.map((file) => (file.id === el.dataset.file ? { ...file, shown } : file)) }, page.version);
+    await sizesSaved;
+  } catch (err) {
+    setSize(el, before);
+    throw err;
+  }
+}
+let sizesSaved = null; // the last save, so a second photo waits for it
 
 // ---------- writing ----------
 
@@ -306,26 +363,54 @@ async function runImport(files) {
     show();
   }
 }
-let busy = false; // an import or a backup is running
+
+/** Writes one name in the place of others, on all of their pages. */
+async function renamePlaces(names, to) {
+  const drafts = new Set(await data.draftIds());
+  const all = map.pagesToRename(names, to);
+  const list = all.filter((page) => !drafts.has(page.id));
+  const waiting = all.length - list.length;
+  const later = waiting ? ` ${plural(waiting, 'page')} with text that is not saved yet will stay as ${waiting === 1 ? 'it is' : 'they are'}.` : '';
+  if (!list.length) throw new Error(waiting ? 'These pages have text that you did not save yet. Save it first.' : 'These pages have this name already.');
+  if (!await ask(`Change ${names.map((name) => `“${name}”`).join(', ')} to “${to}” on ${plural(list.length, 'page')}?${later} This cannot be undone.`, 'Change')) return;
+  progressSheet('Change the name');
+  busy = true;
+  let result;
+  try {
+    result = await data.renamePages(list, to, (done) => progress(`${done} of ${plural(list.length, 'page')}`));
+    if (result.done) await map.keepSpot(names, to);
+  } finally {
+    busy = false;
+    closeSheet();
+    await show();
+  }
+  const left = list.length - result.done;
+  const why = result.problem ? (isOffline(result.problem) ? 'You are offline.' : result.problem.message) : 'They were changed on another device a moment ago.';
+  if (left) throw new Error(`${plural(result.done, 'page')} changed, ${left} not. ${why} You can do it again for the rest.`);
+  toast(`${plural(result.done, 'page')} changed to “${to}”.`);
+}
+let busy = false; // an import, a backup or a change of names is running
 
 // ---------- what buttons do ----------
 
-/** A page with unsaved text can't move: the text would stay behind with the old lock. */
-async function refuseDraft(id) {
-  if (await data.getDraft(id)) throw new Error('This page has text that you did not save yet. Choose Edit, then save it or undo the changes.');
-}
-async function move(page, year) {
-  const isClean = await data.movePage(page, year);
-  dropPhotos();
-  toast(isClean ? 'Moved.' : 'The page is moved, but its old photos could not be removed from the storage.', !isClean);
-  go(pathOf({ ...page, year }));
-}
-
 const actions = {
+  ...map.actions,
   close: closeSheet,
   settings: settingsSheet,
   helper: helperSheet,
   'new-code': newCodeSheet,
+  view({ view, id }) {
+    localStorage.setItem(VIEW_KEY, view);
+    go(pathOf(data.pageOf(id)));
+  },
+  /** Brings up the next cards. After the last ones it starts again. */
+  'more-memories'() {
+    const box = $('.memories');
+    const { top, bottom } = box.getBoundingClientRect();
+    const cards = [...box.children];
+    const next = cards.find((card) => card.getBoundingClientRect().top >= bottom - 1) ?? cards[0];
+    box.scrollTop += next.getBoundingClientRect().top - top - parseFloat(getComputedStyle(box).paddingTop);
+  },
   random() {
     const list = data.past();
     go(`${PLACE.PAGE}/${list[Math.floor(Math.random() * list.length)].id}`);
@@ -345,17 +430,6 @@ const actions = {
     go(next);
   },
   'close-new-year': closeNewYear,
-  async 'to-new-year'({ id }) {
-    if (!data.isNewYearOpen()) { toast('Open New Year first. Then come back to this page and move it.'); return go(PLACE.NEW_YEAR); }
-    await refuseDraft(id);
-    openSheet('Move to New Year', pages.moveForm(data.pages.get(id)));
-  },
-  async 'to-diary'({ id }) {
-    const page = data.newYear.get(id);
-    if (!page.date && !page.origin) throw new Error('Edit the page and fill in "Written on" first. A page of the diary needs a day.');
-    await refuseDraft(id);
-    if (await ask('Move this page to the diary? It will open without the secret word, and you will see it in the calendar and the search.', 'Move it')) await move(page, null);
-  },
   async discard() {
     const { page, version } = writing;
     readForm();
@@ -416,7 +490,13 @@ const actions = {
 };
 
 const forms = {
+  ...map.forms,
   write: save,
+  async 'rename-places'(values) {
+    const to = tidy(values.get('to'));
+    if (!to) throw new Error('Write the new name first.');
+    await renamePlaces(values.getAll('place'), to);
+  },
   async search() { searchNow(); },
   async 'add-word'(values, form) {
     const word = values.get('word').trim().normalize('NFC');
@@ -448,10 +528,6 @@ const forms = {
     await data.chooseWord(codeFrom(values.get('code')), word);
     toast('Your secret word is saved.');
     go(PLACE.NEW_YEAR);
-  },
-  async move(values, form) {
-    closeSheet();
-    await move(data.pages.get(form.dataset.id), Number(values.get('year')));
   },
   async helper(values) {
     await data.saveSettings({ helperKey: values.get('key').trim() });
@@ -501,11 +577,17 @@ async function addFiles(files) {
 function listen() {
   document.addEventListener('click', (e) => {
     const button = e.target.closest('[data-do]');
+    const year = e.target.closest('.year:not([open]) > summary');
+    if (year && isVisible($('.reading'))) { e.preventDefault(); return go(pathOf(data.lastRead(data.inYear(year.textContent)))); }
     if (button) return Promise.resolve(actions[button.dataset.do](button.dataset)).catch(problem);
     const picture = e.target.closest('.paper .photo.here img');
     if (picture) { $('#photo').innerHTML = `<img src="${picture.src}" alt="">`; $('#photo').showModal(); }
   });
   $('#photo').addEventListener('click', () => $('#photo').close());
+  document.addEventListener('pointerdown', (e) => { if (e.target.matches('.grip') && !sizing) { e.preventDefault(); startSizing(e); } });
+  document.addEventListener('pointermove', (e) => { if (sizing) changeSize(e); });
+  document.addEventListener('pointerup', () => { if (sizing) stopSizing(true).catch(problem); });
+  document.addEventListener('pointercancel', () => { if (sizing) stopSizing(false).catch(problem); });
   document.addEventListener('submit', async (e) => {
     const name = e.target.dataset.form;
     if (!name) return;
@@ -517,6 +599,7 @@ function listen() {
   });
   document.addEventListener('input', (e) => {
     if (e.target.closest('.ask-for')) { clearTimeout(searchTimer); searchTimer = setTimeout(searchNow, SEARCH_MS); }
+    if (e.target.id === 'f-city') map.showCities(e.target.value);
     if (!e.target.closest('.writing') || e.target.type === 'file') return;
     if (e.target.matches('textarea')) grow();
     if (e.target.type === 'checkbox') document.getElementsByName(e.target.name).forEach((other) => { if (other !== e.target) other.checked = false; });
@@ -535,6 +618,7 @@ function listen() {
   window.addEventListener('pageshow', (e) => { if (e.persisted) lockDiary().catch(problem); }); // you left the page and came back with the Back button
   window.addEventListener('hashchange', () => show().catch(problem));
   window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
+  window.addEventListener('resize', offerMore);
   let last = Date.now();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (writing?.isChanged) keepDraft().catch(problem); last = Date.now(); return; }

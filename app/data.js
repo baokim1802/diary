@@ -12,9 +12,11 @@ import { fileMark } from './text.js';
 const { BOX } = store;
 const FETCH_AT_ONCE = 60; // changed pages in one request, so the address does not get too long
 const SETTINGS_ID = 'settings'; // what the settings are locked under, in place of an id
+const RECENT_ID = 'recent'; // the same for the pages you read last
 const SESSION_KEY = 'diary:session';
 const CONNECTION_KEY = 'diary:connection';
 const AROUND_DAYS = 3;
+const SAVE_AT_ONCE = 4; // pages that get a new title at the same time
 
 const kept = (name) => ({
   load: () => JSON.parse(localStorage.getItem(name) ?? 'null'),
@@ -28,8 +30,9 @@ export const pages = new Map(); // id -> { id, version, ...page }. New Year page
 const sealed = new Map(); // id -> { id, version, sealed, originId }: New Year pages as they are while closed
 let secretKey = null; // the key of the New Year pages, only while they are open
 export const newYear = new Map(); // id -> { id, version, ...page }, empty while they are closed
-export let settings = { words: [], helperKey: '', newYear: null }; // words: [{ word, heard }], newYear: its key, locked with the secret word
+export let settings = { words: [], places: [], helperKey: '', newYear: null }; // words: [{ word, heard }], places: [{ name, lat, lon }], newYear: its key, locked with the secret word
 let settingsVersion = 0; // 0 while nothing is saved yet
+let recent = []; // the id of the page you read last in each month, the newest first. Only on this device
 export let isOnline = true;
 
 export function connect(to) {
@@ -123,6 +126,8 @@ export async function loadCopies() {
   for (const page of await Promise.all((await store.all(BOX.PAGES)).map(openRow))) await keep(page);
   const saved = await store.get(BOX.SETTINGS, SETTINGS_ID);
   if (saved) await useSettings(saved);
+  const read = await store.get(BOX.SETTINGS, RECENT_ID);
+  if (read) recent = await lockbox.unlock(key, RECENT_ID, read);
 }
 async function useSettings(row) {
   settings = { ...settings, ...await lockbox.unlock(key, SETTINGS_ID, row.body) };
@@ -195,6 +200,29 @@ export async function savePage(page, version) {
   return { ...page, version: row.version };
 }
 
+/**
+ * Gives pages another title. `tell` gets the number of pages that are done.
+ * Returns { done, problem }: `problem` is the error that stopped it. A page that was changed on another device a moment ago stays as it is.
+ */
+export async function renamePages(list, title, tell) {
+  const waiting = [...list];
+  let done = 0;
+  let problem = null;
+  const work = async () => {
+    while (waiting.length && !problem) {
+      const page = waiting.shift();
+      try {
+        await savePage({ ...page, title }, page.version);
+        tell(++done);
+      } catch (err) {
+        if (!(err instanceof ChangedElsewhere)) problem = err;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: SAVE_AT_ONCE }, work));
+  return { done, problem };
+}
+
 /** Deletes a page and its photos. Returns false when the photos could not be removed from the storage. */
 export async function deletePage(page) {
   await db.remove(TABLE.PAGES, `id=eq.${page.id}`);
@@ -204,26 +232,14 @@ export async function deletePage(page) {
 }
 
 /** The same page with its own copy of each photo, except the ones in `own`. */
-export async function copyFiles(page, own = [], secret = isSecret(page)) {
+export async function copyFiles(page, own) {
   const copy = { ...page, files: [] };
   for (const file of page.files) {
-    const mine = own.includes(file) ? file : await keepFile(await openFile(file), file, secret);
+    const mine = own.includes(file) ? file : await keepFile(await openFile(file), file, isSecret(page));
     copy.files.push(mine);
     copy.text = copy.text.replaceAll(fileMark(file.id), fileMark(mine.id));
   }
   return copy;
-}
-/** Moves a page to New Year, or back to the diary when `year` is null. Returns false when the old photos could not be removed from the storage. */
-export async function movePage(page, year) {
-  const moved = { ...await copyFiles(page, [], year !== null), year };
-  try {
-    await sendFiles(moved.files);
-    await savePage(moved, page.version);
-  } catch (err) {
-    await removeFiles(moved.files);
-    throw err;
-  }
-  return removeFiles(page.files);
 }
 
 export async function saveSettings(patch) {
@@ -340,6 +356,16 @@ export const newYears = () => [...newYear.values()].sort((a, b) => b.year - a.ye
 /** What an import must not add again: the ids of all pages, and the ids they had in the old diary. */
 export const knownIds = () => new Set([...pages.values(), ...sealed.values()].flatMap((page) => [page.id, page.origin?.id ?? page.originId]).filter(Boolean));
 
+const monthOf = (page) => (page.date ? monthKey(page.date) : null);
+/** Remembers the page you are reading, locked, so its month opens there the next time. */
+export async function rememberRead(page) {
+  if (recent[0] === page.id) return;
+  recent = [page.id, ...recent.filter((id) => pages.has(id) && id !== page.id && monthOf(pages.get(id)) !== monthOf(page))];
+  await store.put(BOX.SETTINGS, RECENT_ID, await lockbox.lock(key, RECENT_ID, recent));
+}
+/** The page of a list that you read last, or else its first one. */
+export const lastRead = (list) => recent.map((id) => list.find((page) => page.id === id)).find(Boolean) ?? list[0];
+
 const byDay = (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
 /** Every page with a day, oldest first. A letter to yourself can have a day that is still to come. */
 export const dated = () => [...pages.values()].filter((page) => page.date).sort(byDay);
@@ -347,6 +373,7 @@ export const dated = () => [...pages.values()].filter((page) => page.date).sort(
 export const past = () => dated().filter((page) => page.date <= today());
 export const undated = () => [...pages.values()].filter((page) => !page.date).sort((a, b) => a.origin.folder.localeCompare(b.origin.folder) || a.origin.name.localeCompare(b.origin.name));
 export const inMonth = (month) => dated().filter((page) => monthKey(page.date) === month);
+export const inYear = (year) => dated().filter((page) => page.date.startsWith(year));
 
 /** Pages from this day in other years, newest first. Without any, the ones from the days around it. */
 export function onThisDay(day) {

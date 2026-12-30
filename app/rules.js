@@ -18,11 +18,14 @@ export const isSecret = (page) => page.year !== null;
 export const YEAR = { MIN: 1900, MAX: 2100 };
 export const MIN_WORD = 6; // letters or digits in the secret word and in the short code
 
+/** How a page is shown on a wide screen: next to the lists, or with narrow lists in the middle or as wide as the screen. */
+export const VIEW = { LISTS: 'lists', MIDDLE: 'middle', FULL: 'full' };
+
 /** The parts of a page that you write. Everything here is locked before it is sent. */
 export const emptyPage = (date) => ({
   date, // null while the day of an old page is not known
   title: '', text: '', weather: null, mood: null, favorite: false,
-  files: [], // photos and sounds: { id, type, width, height, isSecret }
+  files: [], // photos and sounds: { id, type, width, height, isSecret, shown }. `shown` is the width you gave a photo on the page
   origin: null, // for old pages: { id, name, folder, choices }
   year: null, // only a New Year page has one: the year it welcomes
 });
