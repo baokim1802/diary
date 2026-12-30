@@ -5,6 +5,7 @@ import { addDays, monthKey, today, yearDay, yearOf } from './dates.js';
 import { prepare } from './files.js';
 import * as lockbox from './lock.js';
 import { OPENS } from './lock.js';
+import { addressBook, addressesIn } from './places.js';
 import * as store from './store.js';
 import { HTTP, createClient, isOffline } from './supa.js';
 import { fileMark } from './text.js';
@@ -16,7 +17,7 @@ const RECENT_ID = 'recent'; // the same for the pages you read last
 const SESSION_KEY = 'diary:session';
 const CONNECTION_KEY = 'diary:connection';
 const AROUND_DAYS = 3;
-const SAVE_AT_ONCE = 4; // pages that get a new title at the same time
+const SAVE_AT_ONCE = 4; // pages that are changed at the same time
 
 const kept = (name) => ({
   load: () => JSON.parse(localStorage.getItem(name) ?? 'null'),
@@ -30,7 +31,8 @@ export const pages = new Map(); // id -> { id, version, ...page }. New Year page
 const sealed = new Map(); // id -> { id, version, sealed, originId }: New Year pages as they are while closed
 let secretKey = null; // the key of the New Year pages, only while they are open
 export const newYear = new Map(); // id -> { id, version, ...page }, empty while they are closed
-export let settings = { words: [], places: [], helperKey: '', newYear: null }; // words: [{ word, heard }], places: [{ name, lat, lon }], newYear: its key, locked with the secret word
+// words: [{ word, heard }], places: [{ name, lat, lon }], addresses: [{ name, address }], or null until the first ones are saved, newYear: its key, locked with the secret word
+export let settings = { words: [], places: [], addresses: null, helperKey: '', newYear: null };
 let settingsVersion = 0; // 0 while nothing is saved yet
 let recent = []; // the id of the page you read last in each month, the newest first. Only on this device
 export let isOnline = true;
@@ -201,10 +203,10 @@ export async function savePage(page, version) {
 }
 
 /**
- * Gives pages another title. `tell` gets the number of pages that are done.
+ * Changes the same thing on several pages, such as { title }. `tell` gets the number of pages that are done.
  * Returns { done, problem }: `problem` is the error that stopped it. A page that was changed on another device a moment ago stays as it is.
  */
-export async function renamePages(list, title, tell) {
+export async function changePages(list, change, tell = () => {}) {
   const waiting = [...list];
   let done = 0;
   let problem = null;
@@ -212,7 +214,7 @@ export async function renamePages(list, title, tell) {
     while (waiting.length && !problem) {
       const page = waiting.shift();
       try {
-        await savePage({ ...page, title }, page.version);
+        await savePage({ ...page, ...change }, page.version);
         tell(++done);
       } catch (err) {
         if (!(err instanceof ChangedElsewhere)) problem = err;
@@ -374,6 +376,10 @@ export const past = () => dated().filter((page) => page.date <= today());
 export const undated = () => [...pages.values()].filter((page) => !page.date).sort((a, b) => a.origin.folder.localeCompare(b.origin.folder) || a.origin.name.localeCompare(b.origin.name));
 export const inMonth = (month) => dated().filter((page) => monthKey(page.date) === month);
 export const inYear = (year) => dated().filter((page) => page.date.startsWith(year));
+
+/** The address of each place. Until the first ones are saved, they are the ones on your pages. */
+export const addresses = () => settings.addresses ?? addressesIn(dated());
+export const book = () => addressBook(addresses());
 
 /** Pages from this day in other years, newest first. Without any, the ones from the days around it. */
 export function onThisDay(day) {

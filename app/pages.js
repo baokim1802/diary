@@ -2,11 +2,11 @@
 import * as data from './data.js';
 import { SHORT_DAY, addDays, addMonths, daysInMonth, isDay, monthKey, monthName, newYearOf, showDay, today, weekdayOf, yearOf } from './dates.js';
 import { MIN_WORD, MOOD_LABEL, VIEW, WEATHER_LABEL, YEAR, isSecret, isSound } from './rules.js';
+import { MAX_ADDRESS, isPlaceName, tidy } from './places.js';
 import { bare, countWords, esc, filesIn, find, snippet, toHtml, toWriting } from './text.js';
 import { arrow, choice, empty, field, flowerOf, plural, signs, titleOf, viewButtons, wordField } from './ui.js';
 
 const MAX_FOUND = 100;
-const MAX_ADDRESS = 200; // letters
 const MAPS = 'https://www.google.com/maps/search/?api=1&query='; // opened only when you press the link
 const MAX_MEMORIES = 12;
 const LATEST = 20; // more than fit on a normal screen: app.js hides the ones without room
@@ -122,13 +122,13 @@ function wordsOf(page) {
   return `<div class="words">${toHtml(page.text, show)}${others.length ? `<div class="photos">${others.map((file) => photo(file)).join('')}</div>` : ''}</div>`;
 }
 
-const addressOf = (page) => (page.address ? `<p class="address">${esc(page.address)} <a href="${esc(MAPS + encodeURIComponent(page.address))}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>` : '');
+export const addressLine = (address) => (address ? `<p class="address">${esc(address)} <a href="${esc(MAPS + encodeURIComponent(address))}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>` : '');
 
 function paper(page, view) {
   const order = page.date ? data.dated() : data.undated();
   const at = order.findIndex((other) => other.id === page.id);
   return `<article class="paper" data-id="${page.id}"><header><div class="turn">${viewButtons(page.id, view)}${order[at - 1] ? arrow('back', pageLink(order[at - 1]), 'The page before') : ''}${order[at + 1] ? arrow('next', pageLink(order[at + 1]), 'The next page') : ''}</div>
-    <h1>${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${page.date ? titleOf(page) : esc(page.origin.folder)}</p>${addressOf(page)}</header>
+    <h1>${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${page.date ? titleOf(page) : esc(page.origin.folder)}</p>${addressLine(data.book().ofPage(page))}</header>
     ${page.date ? '' : '<p class="notice">The day of this page is not known. <a href="#/check">Choose it</a></p>'}
     ${wordsOf(page)}
     <footer><small>${plural(countWords(page.text), 'word')}</small><button class="btn" data-do="favorite" data-id="${page.id}" aria-pressed="${page.favorite}">${page.favorite ? 'A favorite' : 'Add to favorites'}</button>
@@ -235,7 +235,8 @@ export function results(query, only) {
   const pages = [...data.dated().toReversed(), ...data.undated()].filter((page) => only !== ONLY_FAVORITES || page.favorite);
   const q = query.trim();
   if (!q && only !== ONLY_FAVORITES) return empty('What are you looking for?');
-  const found = q ? pages.filter((page) => find(`${nameOf(page)} ${page.address} ${page.date ? showDay(page.date) : ''}`, q) || find(bare(page.text), q)) : pages;
+  const { ofPage } = data.book();
+  const found = q ? pages.filter((page) => find(`${nameOf(page)} ${ofPage(page)} ${page.date ? showDay(page.date) : ''}`, q) || find(bare(page.text), q)) : pages;
   if (!found.length) return empty(q ? `Nothing found for “${esc(q)}”.` : 'No favorites yet. Open a page and choose Add to favorites.');
   return `<p class="count">${plural(found.length, 'page')}${found.length > MAX_FOUND ? `, the newest ${MAX_FOUND} are shown` : ''}</p><div class="rows">${found.slice(0, MAX_FOUND).map((page) => row(page, { query: q, full: true })).join('')}</div>`;
 }
@@ -273,12 +274,24 @@ export function words() {
 
 export const strip = (files) => files.map((file, i) => `<figure>${photo(file, 'tiny')}<figcaption>photo ${i + 1}</figcaption><button type="button" class="icon" data-do="remove-file" data-id="${file.id}" aria-label="Remove photo ${i + 1}">✕</button></figure>`).join('');
 
+/** Says which address the page will show, and what happens with the one you typed. */
+export function addressNote(title, typed) {
+  if (!isPlaceName(title)) return '';
+  const name = tidy(title);
+  const known = data.book().ofPlace(name);
+  if (!known) return typed ? `Kept for ${name}, so you don't have to type it again.` : '';
+  if (typed === known) return `The address of ${name}. To change it for all its pages, open ${name} in the Map.`;
+  return typed ? `Only for this page. The address of ${name} stays ${known}` : `Without an address, the page shows the one of ${name}: ${known}`;
+}
+
 export function write({ page, version }) {
   const secret = isSecret(page);
+  const title = field('Title or place', 'title', { value: page.title, attrs: 'maxlength="120" autocomplete="off"' });
+  const address = data.book().ofPage(page);
   return `<form class="page writing" data-form="write"><header><h1>${secret ? 'New Year' : version ? 'Edit' : 'Write'}</h1><p id="saved" role="status"></p><button type="button" class="btn" data-do="discard">${version ? 'Undo changes' : 'Throw away'}</button><button class="btn primary">Save</button></header>
-    <div class="facts ${secret ? 'with-year' : ''}">${secret ? yearField(page.year) : ''}${field(secret ? 'Written on' : 'Day', 'date', { type: 'date', value: page.date ?? '', required: !secret })}${field('Title or place', 'title', { value: page.title, attrs: 'maxlength="120" autocomplete="off"' })}
+    <div class="facts ${secret ? 'with-year' : ''}">${secret ? yearField(page.year) : ''}${field(secret ? 'Written on' : 'Day', 'date', { type: 'date', value: page.date ?? '', required: !secret })}${secret ? title : `<div class="where">${title}<button type="button" class="btn" data-do="pick-place">My places</button></div>`}
       ${secret ? '' : choice('Weather', 'weather', WEATHER_LABEL, page.weather)}${choice('Mood', 'mood', MOOD_LABEL, page.mood)}
-      ${secret ? '' : field('Address', 'address', { value: page.address, attrs: `maxlength="${MAX_ADDRESS}" autocomplete="off"` })}</div>
+      ${secret ? '' : `<div>${field('Address', 'address', { value: address, attrs: `maxlength="${MAX_ADDRESS}" autocomplete="off"` })}<small id="address-note" role="status">${esc(addressNote(page.title, address))}</small></div>`}</div>
     <textarea name="text" aria-label="Text" placeholder="${secret ? 'Năm mới…' : 'Hôm nay…'}">${esc(toWriting(page.text, page.files))}</textarea>
     <div id="strip">${strip(page.files)}</div>
     <div class="tools"><label class="btn">Add photos<input type="file" id="add-files" accept="image/*,audio/mpeg" multiple hidden></label><button type="button" class="btn" data-do="fix">Fix dictation</button><button type="button" class="btn" data-do="undo-fix" hidden>Undo the fix</button><a class="link" href="#/words">My words</a></div></form>`;

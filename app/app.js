@@ -7,7 +7,7 @@ import { codeFrom, openDevice, setupLink } from './login.js';
 import { makeCode, showCode } from './lock.js';
 import * as map from './map.js';
 import * as pages from './pages.js';
-import { tidy } from './places.js';
+import { hasPlace, tidy, withAddress } from './places.js';
 import { LOOK, VIEW, emptyPage, isSecret, isSound } from './rules.js';
 import { HTTP, isOffline } from './supa.js';
 import { esc, fromWriting, toWriting } from './text.js';
@@ -232,11 +232,34 @@ const editor = () => $('.writing');
 function readForm() {
   const values = new FormData(editor());
   if (isSecret(writing.page)) writing.page.year = Number(values.get('year')) || writing.page.year;
-  else Object.assign(writing.page, { weather: values.get('weather'), address: values.get('address').normalize('NFC').trim() });
+  else Object.assign(writing.page, { weather: values.get('weather'), address: typedAddress() });
   Object.assign(writing.page, {
     date: values.get('date') || null, title: values.get('title').trim(), mood: values.get('mood'),
     text: fromWriting(values.get('text').normalize('NFC'), writing.page.files).trim(),
   });
+  // The address of the place is not kept a second time, so the page follows when you correct it in the Map.
+  if (hasPlace(writing.page) && writing.page.address === data.book().ofPlace(writing.page.title)) writing.page.address = '';
+}
+const typedAddress = () => $('#f-address').value.normalize('NFC').trim();
+let placeBefore = ''; // the title before the last change
+/** Puts the address of the place in the form when the title changes. An address that you typed yourself stays, except when you chose the place from the list. */
+function followPlace(isChosen) {
+  if (!$('#f-address')) return; // a New Year page has no address
+  const { ofPlace } = data.book();
+  const title = $('#f-title').value.trim();
+  const known = ofPlace(title);
+  if (typedAddress() === ofPlace(placeBefore) || (isChosen && known)) $('#f-address').value = known;
+  placeBefore = title;
+  noteAddress();
+}
+const noteAddress = () => { $('#address-note').textContent = pages.addressNote($('#f-title').value.trim(), typedAddress()); };
+/** The first address that you write for a place is kept with the place. */
+async function keepAddress(page) {
+  const list = data.addresses();
+  const isNew = page.address && hasPlace(page) && !data.book().ofPlace(page.title);
+  const next = isNew ? withAddress(list, page.title, page.address) : list;
+  if (next !== data.settings.addresses) await data.saveSettings({ addresses: next });
+  if (isNew) page.address = '';
 }
 const isEmpty = (page) => !page.text && !page.title && !page.address && !page.files.length;
 
@@ -259,6 +282,7 @@ async function startWriting(id, params) {
     if (draft) toast('This is the text you did not save yet.');
   }
   main().innerHTML = pages.write(writing);
+  placeBefore = writing.page.title;
   grow();
   if (!id) $('textarea').focus();
   return true;
@@ -309,6 +333,7 @@ async function save() {
   if (isEmpty(page)) throw new Error('Write something first.');
   const gone = (data.pageOf(page.id)?.files ?? []).filter((old) => !page.files.some((f) => f.id === old.id));
   await data.sendFiles(newFiles(page));
+  if (!isSecret(page)) await keepAddress(page);
   let saved;
   try {
     saved = await data.savePage(page, version);
@@ -407,8 +432,8 @@ async function renamePlaces(names, to) {
   busy = true;
   let result;
   try {
-    result = await data.renamePages(list, to, (done) => progress(`${done} of ${plural(list.length, 'page')}`));
-    if (result.done) await map.keepSpot(names, to);
+    await map.keepSpot(names, to); // first, so no page is without its address when the change stops halfway
+    result = await data.changePages(list, { title: to }, (done) => progress(`${done} of ${plural(list.length, 'page')}`));
   } finally {
     busy = false;
     closeSheet();
@@ -478,6 +503,13 @@ const actions = {
     $('#strip').innerHTML = pages.strip(page.files);
     grow();
     showFiles();
+    changed();
+  },
+  'use-place'({ name }) {
+    closeSheet();
+    if (!editor()) return; // you went to another page while the list was open
+    $('#f-title').value = name;
+    followPlace(true);
     changed();
   },
   fix,
@@ -630,7 +662,10 @@ function listen() {
   document.addEventListener('input', (e) => {
     if (e.target.closest('.ask-for')) { clearTimeout(searchTimer); searchTimer = setTimeout(searchNow, SEARCH_MS); }
     if (e.target.id === 'f-city') map.showCities(e.target.value);
+    if (e.target.id === 'f-find-place') map.showPlaces(e.target.value);
     if (!e.target.closest('.writing') || e.target.type === 'file') return;
+    if (e.target.id === 'f-title') followPlace(false);
+    if (e.target.id === 'f-address') noteAddress();
     if (e.target.matches('textarea')) grow();
     if (e.target.type === 'checkbox') document.getElementsByName(e.target.name).forEach((other) => { if (other !== e.target) other.checked = false; });
     changed();

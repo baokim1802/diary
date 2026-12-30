@@ -6,7 +6,7 @@ import { addMonths, daysInMonth, isDay, makeDay, newYearOf, readName } from '../
 import { CHANGE, MAX_LETTERS, compare, fixDictation } from '../app/fix.js';
 import { OPENS, changeCode, createVault, lock, lockForDevice, lockWithWord, makeCode, newYearKey, openWithWord, readCode, showCode, unlock } from '../app/lock.js';
 import { backupNames, backupText, placeFiles, readFolder } from '../app/notes.js';
-import { WORLD, citiesLike, citiesNamed, groupPins, hasPlace, inheritSpot, placesOf, readCities, toMap, toSpot, withSpot } from '../app/places.js';
+import { WORLD, addressBook, addressesIn, citiesLike, citiesNamed, groupPins, hasPlace, inheritAddress, inheritSpot, placesOf, readCities, realFirst, toMap, toSpot, withAddress, withSpot } from '../app/places.js';
 import { FILE_TYPE, WEATHER, emptyPage } from '../app/rules.js';
 import { esc, fileMark, find, fromWriting, snippet, toHtml, toWriting } from '../app/text.js';
 import { createZip } from '../app/zip.js';
@@ -230,6 +230,36 @@ test('a new name keeps the spot', () => {
   assert.deepEqual(inheritSpot([], ['ĐL'], 'Đà Lạt'), []);
   assert.deepEqual(withSpot(both, 'đl', null), [right]);
   assert.deepEqual(withSpot([old], 'ĐL', { lat: 5, lon: 6 }), [{ name: 'ĐL', lat: 5, lon: 6 }]);
+});
+
+test('places that are on the map come first, and the ones without an address last', () => {
+  const place = (name, spot = null) => ({ name, spot });
+  const list = [place('máy bay'), place('Redlands', {}), place('Nhà'), place('Chino', {}), place('Physics class')];
+  assert.deepEqual(realFirst(list, addressBook([{ name: 'nhà', address: '1 Main St' }]).ofPlace).map(({ name }) => name), ['Redlands', 'Chino', 'Nhà', 'máy bay', 'Physics class']);
+  assert.deepEqual(realFirst([], () => ''), []);
+});
+
+test('a page shows its own address, or the one of its place', () => {
+  const { ofPlace, ofPage } = addressBook([{ name: 'Đà Lạt', address: '1 Trần Phú' }]);
+  assert.equal(ofPlace(' đà  lạt '), '1 Trần Phú');
+  assert.equal(ofPlace('Da Lat'), '');
+  assert.equal(ofPage(written('Đà Lạt')), '1 Trần Phú');
+  assert.equal(ofPage(written('Đà Lạt', { address: '2 Hồ Tùng Mậu' })), '2 Hồ Tùng Mậu');
+  assert.equal(ofPage(written('Chino')), '');
+  assert.equal(ofPage(written('Đà Lạt', { year: 2017 })), ''); // a New Year page never shows where it was written
+  assert.equal(ofPage(written('x'.repeat(31), { address: 'here' })), 'here');
+});
+
+test('the addresses of places', () => {
+  const pages = [written('Nhà'), written('Nhà', { address: 'first' }), written('nhà', { address: 'second' }), written('x'.repeat(31), { address: 'a sentence' }), written('', { address: 'no place' })];
+  const first = addressesIn(pages);
+  assert.deepEqual(first, [{ name: 'Nhà', address: 'first' }]);
+  assert.deepEqual(withAddress(first, 'NHÀ', 'new'), [{ name: 'NHÀ', address: 'new' }]);
+  assert.deepEqual(withAddress(first, 'nhà', ''), []);
+  assert.deepEqual(inheritAddress(first, ['x', 'nhà'], 'Home'), [...first, { name: 'Home', address: 'first' }]);
+  const both = [...first, { name: 'Home', address: 'other' }];
+  assert.equal(inheritAddress(both, ['nhà'], 'Home'), both);
+  assert.equal(inheritAddress(first, ['x'], 'Home'), first);
 });
 
 test('finds cities by name', () => {

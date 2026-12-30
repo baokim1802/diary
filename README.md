@@ -6,8 +6,8 @@ A diary for the web and iPhone that only you can read. Every page and photo is l
 - **Home:** what you wrote on this day in other years (or on the days around it), as many of your latest pages as fit, a button for a random page, and a garden with a flower for each year: the stem is longer when you wrote more pages
 - **Diary:** like a notebook: decades that fold, the years and months in them, the pages of a month, and the page you read. The page fills the screen beside the lists, and two buttons on it make the lists narrow or wide. A month or a year opens at the page you read there last on this device, or at its first page
 - **Calendar:** a month at a glance. Each day you wrote is a small card with a photo or the first words, and the place below it. Press an empty day to write for it
-- **Map:** a flower on each place you wrote from, larger when it has more pages. Press one to see its pages. A place is the title of a page, when it is short. **Find places on the map** looks the names up in a list of cities, and for a small town you press the spot yourself. The list of places also corrects a name on all of its pages at once, such as ĐL to Đà Lạt. No map service is used: the map and the cities are files of the app, and your places are locked like your pages
-- **Address:** the exact address of a page, if you want one. It is locked with the page and only leaves your device when you press **Open in Google Maps**
+- **Map:** a flower on each place you wrote from, larger when it has more pages. Press one to see its pages. A place is the title of a page, when it is short. **Find places on the map** looks the names up in a list of cities, and for a small town you press the spot yourself. The list has the places on the map first, the ones you wrote from most at the top, and the ones without a spot below. It shows the address of each place, and it also corrects a name on all of its pages at once, such as ĐL to Đà Lạt. No map service is used: the map and the cities are files of the app, and your places are locked like your pages
+- **Address:** you type the address of a place once. The next page with the same place has it already, and all old pages from there show it too. **My places** in Write is a list to choose from. You can still type another address for one page. To change the address of a place on all of its pages, open the place in **Map**. Addresses are locked like your pages and only leave your device when you press **Open in Google Maps**
 - **Search:** without accents "mua" finds mưa, mùa and mua. With accents "mưa" finds only mưa
 - **Photos:** press one to see it large. Drag its corner to change its size on the page
 - **Write:** title or place, address, weather, mood, photos, and favorites. What you type is kept on the device at once, also without internet, until you press Save
@@ -65,7 +65,7 @@ To use it without the website, run `npm start` and open http://localhost:4344.
 
 ### 4. iPhone
 
-1. Open the site in Safari → **Share → Add to Home Screen**, and open it from there. The icon and Safari don't share what they keep, so set it up only in the icon.
+1. Open the site in Safari → **Share → Add to Home Screen**, and open it from there. The icon and Safari don't share what they keep, so set it up only in the icon. Before you remove the icon, press Save on what you are writing and have your diary code ready, because a new icon starts empty.
 2. On the computer choose **Settings → Add a device**, send yourself the link, and paste it on the iPhone. Then sign in, type the diary code, and choose a passcode.
 
 ### 5. Fix dictation (optional)
@@ -102,7 +102,7 @@ app/                  the website
   fix.js              Fix dictation
   pages.js, app.js    the screens, and what the buttons do
   style.css           the design and the Roses theme; themes.css has the animal themes
-  map.js, places.js   the map and the names of places; world.js and cities.js are its outlines and cities
+  map.js, places.js   the map, and the names and addresses of places; world.js and cities.js are its outlines and cities
 supabase/schema.sql   tables and privacy rules; safe to run again
 scripts/build.js      builds dist/
 scripts/make-map.js   makes world.js and cities.js again from newer data
@@ -110,6 +110,7 @@ scripts/make-animals.js  draws the pictures of the animal themes (app/capybara-*
   animal-parts.js     the capybaras, the raccoon and the red panda
   snacks.js           the snacks and small things that all animal themes share
   pencil.js           the shaky pencil line
+scripts/make-icons.js  draws the app icon, capy's face (app/icon-*.png)
 tests/                tests, and a local stand-in for Supabase
 ```
 

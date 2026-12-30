@@ -1,10 +1,12 @@
-// Places: which pages belong to a place, where it is in the world, and how the map is drawn on a flat screen.
+// Places: which pages belong to a place, its address, where it is in the world, and how the map is drawn on a flat screen.
 import { isSecret } from './rules.js';
 import { plain } from './text.js';
 
 export const MAX_PLACE = 30; // letters. A longer title is a sentence and not a place
+export const MAX_ADDRESS = 200; // letters
 /** In the diary a short title is the place where you wrote. Some are not, such as a name, and they just get no spot on the map. */
-export const hasPlace = (page) => Boolean(page.title && page.date) && !isSecret(page) && page.title.length <= MAX_PLACE;
+export const isPlaceName = (title) => Boolean(title) && title.length <= MAX_PLACE;
+export const hasPlace = (page) => isPlaceName(page.title) && Boolean(page.date) && !isSecret(page);
 
 /** A name without extra spaces. */
 export const tidy = (name) => name.normalize('NFC').replace(/\s+/g, ' ').trim();
@@ -23,6 +25,12 @@ export function placesOf(pages, spots) {
   return [...found.values()].sort((a, b) => b.pages.length - a.pages.length || a.name.localeCompare(b.name, 'vi'));
 }
 
+/** The same places in another order: first the ones on the map, then the ones that have only an address, and last the ones with neither. */
+export function realFirst(places, addressOf) {
+  const offMap = places.filter((place) => !place.spot);
+  return [...places.filter((place) => place.spot), ...offMap.filter(({ name }) => addressOf(name)), ...offMap.filter(({ name }) => !addressOf(name))];
+}
+
 /** The spots with a new one for this name. Without a `spot` the place leaves the map. */
 export const withSpot = (spots, name, spot) => [...spots.filter((one) => !isSamePlace(one.name, name)), ...(spot ? [{ name, lat: spot.lat, lon: spot.lon }] : [])];
 
@@ -31,6 +39,29 @@ export function inheritSpot(spots, from, to) {
   const spotOf = (name) => spots.find((spot) => isSamePlace(spot.name, name));
   const old = from.map(spotOf).find(Boolean);
   return old && !spotOf(to) ? withSpot(spots, to, old) : spots;
+}
+
+// ---------- addresses ----------
+
+/** The first address that was written for each place, from pages with the oldest first. */
+export function addressesIn(pages) {
+  const first = new Map();
+  for (const page of pages) if (page.address && hasPlace(page) && !first.has(keyOf(page.title))) first.set(keyOf(page.title), { name: tidy(page.title), address: page.address });
+  return [...first.values()];
+}
+/** Looks up addresses in a list of { name, address }. A page shows its own address, or else the one of its place. */
+export function addressBook(addresses) {
+  const known = new Map(addresses.map(({ name, address }) => [keyOf(name), address]));
+  const ofPlace = (name) => known.get(keyOf(name)) ?? '';
+  return { ofPlace, ofPage: (page) => page.address || (hasPlace(page) ? ofPlace(page.title) : '') };
+}
+/** The addresses with a new one for this name. An empty `address` removes it. */
+export const withAddress = (addresses, name, address) => [...addresses.filter((one) => !isSamePlace(one.name, name)), ...(address ? [{ name: tidy(name), address }] : [])];
+/** The addresses after pages got the name `to`. When it has none, it takes the first one of the old names. */
+export function inheritAddress(addresses, from, to) {
+  const { ofPlace } = addressBook(addresses);
+  const old = from.map(ofPlace).find(Boolean);
+  return old && !ofPlace(to) ? withAddress(addresses, to, old) : addresses;
 }
 
 // ---------- cities ----------

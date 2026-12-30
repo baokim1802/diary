@@ -79,9 +79,10 @@ export async function saveBackup(tell) {
   const zip = createZip();
   const pages = [...data.pages.values(), ...data.newYears()];
   const encoder = new TextEncoder();
+  const { ofPage } = data.book();
   for (const [i, page] of pages.entries()) {
     const names = backupNames(page);
-    zip.add(names.path, encoder.encode(backupText(page)));
+    zip.add(names.path, encoder.encode(backupText({ ...page, address: ofPage(page) })));
     for (const { file, path } of names.files) zip.add(path, new Uint8Array(await (await data.openFile(file)).arrayBuffer()));
     tell(`${i + 1} of ${plural(pages.length, 'page')}`);
   }
