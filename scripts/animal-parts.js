@@ -75,7 +75,7 @@ const nose = (y) => spot(0, y, 7, 5.4, DARK) + spot(-2.2, y - 1.8, 2.2, 1.2, '#f
 const POINTED_EAR = 'M-64 -31C-76 -65 -72 -89 -56 -89C-40 -87 -26 -73 -18 -61';
 const INSIDE_EAR = 'M-59 -45C-65 -65 -62 -77 -54 -77C-45 -75 -37 -67 -32 -60Z';
 
-// ---------- Roon, the raccoon ----------
+// ---------- Roony, the raccoon ----------
 
 const ROON = { fur: '#d3c9c2', dark: '#a18e86' };
 export const roon = ringTailed({
@@ -86,7 +86,7 @@ export const roon = ringTailed({
   face: (look, eats) => eyes(look, 39, 15, 7) + nose(26) + mouth(35, eats) + blush(-55, 45) + blush(55, 45),
 });
 
-// ---------- the red panda ----------
+// ---------- Red, the red panda ----------
 
 const RED_PANDA = { fur: '#dd8450', dark: '#8f5843', tear: '#b9592f', ring: '#f6cfa2' };
 export const redPanda = ringTailed({

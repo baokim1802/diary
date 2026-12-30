@@ -14,7 +14,7 @@ A diary for the web and iPhone that only you can read. Every page and photo is l
 - **Words and Fix dictation:** a list of names and words that dictation gets wrong, and a button that corrects the text with it. You see each change before you use it
 - **Letters to yourself:** a page can have a day that is still to come. It stays out of "Latest pages" until then
 - **New Year:** a category of its own for the page you write once a year, one envelope for each year. It opens only with a secret word, and its pages are never in the calendar, the search or the other lists. You find it below the years in **Diary**. Old ones get there with the import, while New Year is open
-- **Themes:** Roses, My capy (with his black cat), Light capy, Roon the raccoon or Red panda, each with day and evening colors. Choose one in **Settings**; each device keeps its own choice
+- **Themes:** Roses, Capy (two capybaras and a black cat), Roony the raccoon or Red the red panda, each with day and evening colors. Choose one in **Settings**; each device keeps its own choice
 - **Import from OneNote**, and a backup file
 
 ## How the lock works
@@ -106,7 +106,7 @@ app/                  the website
 supabase/schema.sql   tables and privacy rules; safe to run again
 scripts/build.js      builds dist/
 scripts/make-map.js   makes world.js and cities.js again from newer data
-scripts/make-animals.js  draws the pictures of the animal themes (app/capybara-*.svg, app/light-capybara-*.svg, app/raccoon-*.svg, app/red-panda-*.svg)
+scripts/make-animals.js  draws the pictures of the animal themes (app/capybara-*.svg, app/raccoon-*.svg, app/red-panda-*.svg)
   animal-parts.js     the capybaras, the raccoon and the red panda
   snacks.js           the snacks and small things that all animal themes share
   pencil.js           the shaky pencil line
