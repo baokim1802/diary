@@ -109,6 +109,7 @@ scripts/make-map.js   makes world.js and cities.js again from newer data
 scripts/make-animals.js  draws the pictures of the animal themes (app/capybara-*.svg, app/raccoon-*.svg, app/red-panda-*.svg)
   animal-parts.js     the capybaras, the raccoon and the red panda
   snacks.js           the snacks and small things that all animal themes share
+  plants.js           the cactus and succulents that all animal themes share
   pencil.js           the shaky pencil line
 scripts/make-icons.js  draws the app icon, capy's face (app/icon-*.png)
 tests/                tests, and a local stand-in for Supabase

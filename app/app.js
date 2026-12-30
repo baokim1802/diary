@@ -27,9 +27,9 @@ const VIEW_KEY = 'diary:view';
 // The pictures in the corner: <theme>-scene-<name>.svg
 const SCENES = {
   [LOOK.ROSE]: ['prince', 'watching', 'moon', 'reading', 'glass', 'vase', 'planet', 'letter'],
-  [LOOK.CAPYBARA]: ['apple', 'nap', 'stack', 'boba', 'hotpot', 'bbq', 'diary', 'strawberry', 'reading', 'moon', 'letter'],
-  [LOOK.RACCOON]: ['pear', 'nap', 'sweets', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
-  [LOOK.RED_PANDA]: ['peach', 'nap', 'bamboo', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
+  [LOOK.CAPYBARA]: ['garden', 'apple', 'nap', 'stack', 'boba', 'hotpot', 'bbq', 'diary', 'strawberry', 'reading', 'moon', 'letter'],
+  [LOOK.RACCOON]: ['garden', 'pear', 'nap', 'sweets', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
+  [LOOK.RED_PANDA]: ['garden', 'peach', 'nap', 'bamboo', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
 };
 const NAV = [['', 'Home'], ['diary', 'Diary'], ['calendar', 'Calendar'], ['map', 'Map'], ['search', 'Search'], ['words', 'Words']];
 const PLACE = { HOME: '', DIARY: 'diary', PAGE: 'page', CALENDAR: 'calendar', MAP: 'map', SEARCH: 'search', CHECK: 'check', WORDS: 'words', WRITE: 'write', NEW_YEAR: 'new-year' };

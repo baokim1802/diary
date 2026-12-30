@@ -9,7 +9,7 @@
   --sprig: url(capybara-row.svg); --sprig-2: url(capybara-row-2.svg); --corner-tl: url(capybara-corner-tl.svg); --corner-br: url(capybara-corner-br.svg);
   --garland: url(capybara-garland.svg); --near: url(capybara-scatter.svg); --far: url(capybara-rain.svg);
   --scene-empty: url(capybara-scene-nap.svg); --scene-letter: url(capybara-scene-letter.svg); --scene-night: url(capybara-scene-moon.svg);
-  --pile: url(capybara-pile.svg); --pile-size: 16px 11.6px;
+  --cactus: url(capybara-cactus.svg); --cactus-size: 16px 11.6px;
 }
 @media (prefers-color-scheme: dark) { :root[data-look='capybara']:not([data-theme='light']) {
   --paper: #2a1b11; --panel: #3b281a; --sheet: #342216; --ink: #f8e8d3; --soft: #d0b08f; --line: #f8e8d32e; --wine: #f6c08a; --on-wine: #2a1b11; --rose: #b8702f; --star: #ff8d93; --veil: #120a0499; --mark: #7d5215; --shadow: 0 14px 26px -14px #000c; --button: #eba763; --petals: .24; --stem: #86a463; --top: #332216;
@@ -29,7 +29,7 @@
   --sprig: url(raccoon-row.svg); --sprig-2: url(raccoon-row-2.svg); --corner-tl: url(raccoon-corner-tl.svg); --corner-br: url(raccoon-corner-br.svg);
   --garland: url(raccoon-garland.svg); --near: url(raccoon-scatter.svg); --far: url(raccoon-rain.svg);
   --scene-empty: url(raccoon-scene-nap.svg); --scene-letter: url(raccoon-scene-letter.svg); --scene-night: url(raccoon-scene-moon.svg);
-  --pile: url(raccoon-pile.svg); --pile-size: 16px 11.6px;
+  --cactus: url(raccoon-cactus.svg); --cactus-size: 16px 11.6px;
 }
 @media (prefers-color-scheme: dark) { :root[data-look='raccoon']:not([data-theme='light']) {
   --paper: #18212a; --panel: #25323e; --sheet: #1f2b36; --ink: #e6eef3; --soft: #a6b9c6; --line: #e6eef32e; --wine: #abd5ec; --on-wine: #18212a; --rose: #4f7f9b; --star: #ff8d93; --veil: #05090d99; --mark: #6b5516; --shadow: 0 14px 26px -14px #000c; --button: #93c4df; --petals: .24; --stem: #86a37a; --top: #1f2a35;
@@ -49,7 +49,7 @@
   --sprig: url(red-panda-row.svg); --sprig-2: url(red-panda-row-2.svg); --corner-tl: url(red-panda-corner-tl.svg); --corner-br: url(red-panda-corner-br.svg);
   --garland: url(red-panda-garland.svg); --near: url(red-panda-scatter.svg); --far: url(red-panda-rain.svg);
   --scene-empty: url(red-panda-scene-nap.svg); --scene-letter: url(red-panda-scene-letter.svg); --scene-night: url(red-panda-scene-moon.svg);
-  --pile: url(red-panda-pile.svg); --pile-size: 16px 11.6px;
+  --cactus: url(red-panda-cactus.svg); --cactus-size: 16px 11.6px;
 }
 @media (prefers-color-scheme: dark) { :root[data-look='red-panda']:not([data-theme='light']) {
   --paper: #251d0b; --panel: #382d14; --sheet: #2e250f; --ink: #faf0d2; --soft: #d0bd8c; --line: #faf0d22e; --wine: #f7c766; --on-wine: #251d0b; --rose: #a8802c; --star: #ff8d93; --veil: #0f0b0299; --mark: #7d5215; --shadow: 0 14px 26px -14px #000c; --button: #f0ad5c; --petals: .24; --stem: #86a463; --top: #2f2510;
@@ -67,9 +67,9 @@
   :root:is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) { --garland-w: 626px; --garland-h: 40px; }
   :is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .home { padding-top: 34px; }
 }
-/* The garden: each year is an animal or a snack on a pile of fruit. */
+/* The garden: each year is an animal, a snack or a plant on top of a cactus. The cactus is taller when the year has more pages. */
 :is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .garden nav { --size: 26px; }
-:is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .garden i { width: 18px; background: var(--pile) bottom / var(--pile-size) repeat-y; }
+:is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .garden i { width: 18px; background: var(--cactus) bottom / var(--cactus-size) repeat-y; }
 :is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .garden i::before { left: calc(50% - var(--size) / 2); bottom: calc(100% - 7px); }
 /* The name of a place on the map starts below the feet. */
 :is([data-look='capybara'], [data-look='raccoon'], [data-look='red-panda']) .spot span { top: calc(100% + 1px); }
