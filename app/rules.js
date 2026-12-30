@@ -18,6 +18,9 @@ export const isSecret = (page) => page.year !== null;
 export const YEAR = { MIN: 1900, MAX: 2100 };
 export const MIN_WORD = 6; // letters or digits in the secret word and in the passcode
 
+/** The themes. The pictures of a theme start with its name. */
+export const LOOK = { ROSE: 'rose', CAPYBARA: 'capybara', RACCOON: 'raccoon' };
+
 /** The lists beside a page on a wide screen: with titles, or narrow. The page takes the rest of the screen. */
 export const VIEW = { LISTS: 'lists', FULL: 'full' };
 

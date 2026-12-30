@@ -8,7 +8,7 @@ import { makeCode, showCode } from './lock.js';
 import * as map from './map.js';
 import * as pages from './pages.js';
 import { tidy } from './places.js';
-import { VIEW, emptyPage, isSecret, isSound } from './rules.js';
+import { LOOK, VIEW, emptyPage, isSecret, isSound } from './rules.js';
 import { HTTP, isOffline } from './supa.js';
 import { esc, fromWriting, toWriting } from './text.js';
 import { ask, closeSheet, field, hideToast, openSheet, plural, toast } from './ui.js';
@@ -20,9 +20,16 @@ const CLOSE_AFTER_MS = 5 * 60_000; // New Year closes by itself when nothing is 
 const LOCK_AFTER_MS = 15 * 60_000; // the whole diary closes after this time and asks for the passcode
 const CHECK_MS = 10_000; // how often the app looks if it is time to close
 const THEME_KEY = 'diary:theme';
-const THEMES = [['', 'Like my device'], ['light', 'Pink'], ['dark', 'Evening']];
+const THEMES = [['', 'Like my device'], ['light', 'Day'], ['dark', 'Evening']];
+const LOOK_KEY = 'diary:look';
+const LOOKS = [[LOOK.ROSE, 'Roses', 'rose-mini.webp'], [LOOK.CAPYBARA, 'Capybaras', 'capybara-face.svg'], [LOOK.RACCOON, 'Raccoons', 'raccoon-face.svg']];
 const VIEW_KEY = 'diary:view';
-const SCENES = ['prince', 'watching', 'moon', 'reading', 'glass', 'vase', 'planet', 'letter']; // rose-scene-….svg
+// The pictures in the corner: <theme>-scene-<name>.svg
+const SCENES = {
+  [LOOK.ROSE]: ['prince', 'watching', 'moon', 'reading', 'glass', 'vase', 'planet', 'letter'],
+  [LOOK.CAPYBARA]: ['apple', 'nap', 'stack', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
+  [LOOK.RACCOON]: ['pear', 'nap', 'sweets', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
+};
 const NAV = [['', 'Home'], ['diary', 'Diary'], ['calendar', 'Calendar'], ['map', 'Map'], ['search', 'Search'], ['words', 'Words']];
 const PLACE = { HOME: '', DIARY: 'diary', PAGE: 'page', CALENDAR: 'calendar', MAP: 'map', SEARCH: 'search', CHECK: 'check', WORDS: 'words', WRITE: 'write', NEW_YEAR: 'new-year' };
 
@@ -64,7 +71,7 @@ async function show() {
   main().scrollTop = 0;
   const current = [PLACE.PAGE, PLACE.NEW_YEAR].includes(place) ? PLACE.DIARY : place;
   $('#nav').innerHTML = NAV.map(([path, name]) => `<a href="#/${path}" ${path === current ? 'aria-current="page"' : ''}>${name}</a>`).join('');
-  document.documentElement.style.setProperty('--scene', `url(rose-scene-${SCENES[Math.floor(Math.random() * SCENES.length)]}.svg)`);
+  showScene();
   $('#offline').hidden = data.isOnline;
   document.querySelectorAll('.row-page[aria-current], .years [aria-current]').forEach((el) => el.scrollIntoView({ block: 'nearest' }));
   showFiles();
@@ -73,6 +80,15 @@ async function show() {
   const read = $('.book .paper');
   if (id && read && isVisible(read)) await data.rememberRead(data.pages.get(read.dataset.id));
   if (place === PLACE.MAP) await map.start(showFiles);
+}
+
+const chosenLook = () => { const saved = localStorage.getItem(LOOK_KEY); return Object.values(LOOK).includes(saved) ? saved : LOOK.ROSE; };
+
+/** Puts one of the pictures of the theme in the corner. */
+function showScene() {
+  const look = chosenLook();
+  const names = SCENES[look];
+  document.documentElement.style.setProperty('--scene', `url(${look}-scene-${names[Math.floor(Math.random() * names.length)]}.svg)`);
 }
 
 // ---------- New Year ----------
@@ -334,6 +350,7 @@ function setText(text) { $('textarea').value = text; grow(); changed(); }
 // ---------- settings ----------
 
 const settingsSheet = () => openSheet('Settings', `
+  <h3>Theme</h3><div class="row looks">${LOOKS.map(([id, name, picture]) => `<label class="chip"><input type="radio" name="look" value="${id}" ${id === chosenLook() ? 'checked' : ''}><img src="${picture}" alt="">${name}</label>`).join('')}</div>
   <h3>Colors</h3><div class="row">${THEMES.map(([id, name]) => `<label class="chip"><input type="radio" name="theme" value="${id}" ${id === (localStorage.getItem(THEME_KEY) ?? '') ? 'checked' : ''}>${name}</label>`).join('')}</div>
   <h3>Old diary and backup</h3><p>Choose the folder with your exported OneNote pages, or an unpacked backup. You see what will be added first. Pages that are here already are skipped.</p>
   <div class="row"><label class="btn">Import a folder<input type="file" id="import-folder" webkitdirectory hidden></label><button class="btn" data-do="backup">Save a backup</button></div>
@@ -621,7 +638,8 @@ function listen() {
     const { target } = e;
     if (target.id === 'add-files') addFiles([...target.files]).catch(problem).finally(() => { target.value = ''; });
     if (target.id === 'import-folder') runImport([...target.files]).catch(problem);
-    if (target.name === 'theme') { localStorage.setItem(THEME_KEY, target.value); document.documentElement.dataset.theme = target.value; }
+    if (target.name === 'theme') { localStorage.setItem(THEME_KEY, target.value); window.applyLook(); }
+    if (target.name === 'look') { localStorage.setItem(LOOK_KEY, target.value); window.applyLook(); showScene(); }
     if (target.dataset.change) go(`${PLACE.CALENDAR}?month=${$('[data-change=year]').value}-${$('[data-change=month]').value}`);
   });
   const checkIdle = () => closeIdle().catch(problem);

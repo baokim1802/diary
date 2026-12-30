@@ -1,0 +1,55 @@
+/* The Capybara and Raccoon themes. Each one sets the colors and the pictures that style.css uses.
+   The pictures are drawn by scripts/make-animals.js. */
+
+/* ---------- Capybara: milk tea and apples ---------- */
+:root[data-look='capybara'] {
+  --paper: #f1dcbd; --panel: #f9ecd8; --sheet: #fffaf1; --ink: #3d2615; --soft: #73533a; --line: #3d26152b; --wine: #8f3f0c; --on-wine: #fff8ee; --rose: #d98238; --star: #c8102e; --veil: #3d261573; --mark: #ffd58a;
+  --shadow: 0 14px 26px -14px #3d261599; --button: #a84e14; --petals: .3; --stem: #6f8f4e; --top: #f5e5cc;
+  --mini: url(capybara-face.svg); --here: url(capybara-snack.svg); --mini-pale: url(capybara-button.svg); --bud: url(capybara-snack.svg); --folded: url(capybara-asleep.svg); --unfolded: url(capybara-awake.svg);
+  --sprig: url(capybara-row.svg); --sprig-2: url(capybara-row-2.svg); --corner-tl: url(capybara-corner-tl.svg); --corner-br: url(capybara-corner-br.svg);
+  --garland: url(capybara-garland.svg); --near: url(capybara-scatter.svg); --far: url(capybara-rain.svg);
+  --scene-empty: url(capybara-scene-nap.svg); --scene-letter: url(capybara-scene-letter.svg); --scene-night: url(capybara-scene-moon.svg);
+  --pile: url(capybara-pile.svg); --pile-size: 16px 11.6px;
+}
+@media (prefers-color-scheme: dark) { :root[data-look='capybara']:not([data-theme='light']) {
+  --paper: #2a1b11; --panel: #3b281a; --sheet: #342216; --ink: #f8e8d3; --soft: #d0b08f; --line: #f8e8d32e; --wine: #f6c08a; --on-wine: #2a1b11; --rose: #b8702f; --star: #ff8d93; --veil: #120a0499; --mark: #7d5215; --shadow: 0 14px 26px -14px #000c; --button: #eba763; --petals: .24; --stem: #86a463; --top: #332216;
+} }
+:root[data-look='capybara'][data-theme='dark'], [data-look='capybara'] body.night {
+  --paper: #2a1b11; --panel: #3b281a; --sheet: #342216; --ink: #f8e8d3; --soft: #d0b08f; --line: #f8e8d32e; --wine: #f6c08a; --on-wine: #2a1b11; --rose: #b8702f; --star: #ff8d93; --veil: #120a0499; --mark: #7d5215; --shadow: 0 14px 26px -14px #000c; --button: #eba763; --petals: .24; --stem: #86a463; --top: #332216;
+}
+[data-look='capybara'] .flower0 { --flower: url(capybara-0.svg); } [data-look='capybara'] .flower1 { --flower: url(capybara-1.svg); } [data-look='capybara'] .flower2 { --flower: url(capybara-2.svg); } [data-look='capybara'] .flower3 { --flower: url(capybara-3.svg); }
+[data-look='capybara'] .flower4 { --flower: url(capybara-4.svg); } [data-look='capybara'] .flower5 { --flower: url(capybara-5.svg); } [data-look='capybara'] .flower6 { --flower: url(capybara-6.svg); } [data-look='capybara'] .flower7 { --flower: url(capybara-7.svg); }
+[data-look='capybara'] .flower8 { --flower: url(capybara-8.svg); } [data-look='capybara'] .flower9 { --flower: url(capybara-9.svg); } [data-look='capybara'] .flower10 { --flower: url(capybara-10.svg); } [data-look='capybara'] .flower11 { --flower: url(capybara-11.svg); }
+
+/* ---------- Raccoon: misty blue and Asian pears ---------- */
+:root[data-look='raccoon'] {
+  --paper: #d3dfe6; --panel: #e8eff3; --sheet: #fafcfc; --ink: #232d37; --soft: #50606c; --line: #232d372b; --wine: #265673; --on-wine: #f6fbfd; --rose: #6b9ab5; --star: #c8102e; --veil: #232d3773; --mark: #ffe08f;
+  --shadow: 0 14px 26px -14px #232d3799; --button: #37678a; --petals: .3; --stem: #7d9a6a; --top: #dfe8ed;
+  --mini: url(raccoon-face.svg); --here: url(raccoon-snack.svg); --mini-pale: url(raccoon-button.svg); --bud: url(raccoon-snack.svg); --folded: url(raccoon-asleep.svg); --unfolded: url(raccoon-awake.svg);
+  --sprig: url(raccoon-row.svg); --sprig-2: url(raccoon-row-2.svg); --corner-tl: url(raccoon-corner-tl.svg); --corner-br: url(raccoon-corner-br.svg);
+  --garland: url(raccoon-garland.svg); --near: url(raccoon-scatter.svg); --far: url(raccoon-rain.svg);
+  --scene-empty: url(raccoon-scene-nap.svg); --scene-letter: url(raccoon-scene-letter.svg); --scene-night: url(raccoon-scene-moon.svg);
+  --pile: url(raccoon-pile.svg); --pile-size: 16px 11.6px;
+}
+@media (prefers-color-scheme: dark) { :root[data-look='raccoon']:not([data-theme='light']) {
+  --paper: #18212a; --panel: #25323e; --sheet: #1f2b36; --ink: #e6eef3; --soft: #a6b9c6; --line: #e6eef32e; --wine: #abd5ec; --on-wine: #18212a; --rose: #4f7f9b; --star: #ff8d93; --veil: #05090d99; --mark: #6b5516; --shadow: 0 14px 26px -14px #000c; --button: #93c4df; --petals: .24; --stem: #86a37a; --top: #1f2a35;
+} }
+:root[data-look='raccoon'][data-theme='dark'], [data-look='raccoon'] body.night {
+  --paper: #18212a; --panel: #25323e; --sheet: #1f2b36; --ink: #e6eef3; --soft: #a6b9c6; --line: #e6eef32e; --wine: #abd5ec; --on-wine: #18212a; --rose: #4f7f9b; --star: #ff8d93; --veil: #05090d99; --mark: #6b5516; --shadow: 0 14px 26px -14px #000c; --button: #93c4df; --petals: .24; --stem: #86a37a; --top: #1f2a35;
+}
+[data-look='raccoon'] .flower0 { --flower: url(raccoon-0.svg); } [data-look='raccoon'] .flower1 { --flower: url(raccoon-1.svg); } [data-look='raccoon'] .flower2 { --flower: url(raccoon-2.svg); } [data-look='raccoon'] .flower3 { --flower: url(raccoon-3.svg); }
+[data-look='raccoon'] .flower4 { --flower: url(raccoon-4.svg); } [data-look='raccoon'] .flower5 { --flower: url(raccoon-5.svg); } [data-look='raccoon'] .flower6 { --flower: url(raccoon-6.svg); } [data-look='raccoon'] .flower7 { --flower: url(raccoon-7.svg); }
+[data-look='raccoon'] .flower8 { --flower: url(raccoon-8.svg); } [data-look='raccoon'] .flower9 { --flower: url(raccoon-9.svg); } [data-look='raccoon'] .flower10 { --flower: url(raccoon-10.svg); } [data-look='raccoon'] .flower11 { --flower: url(raccoon-11.svg); }
+
+/* ---------- both ---------- */
+:root:is([data-look='capybara'], [data-look='raccoon']) { --turn: -10deg; --sprig-w: 116px; --garland-w: 720px; --garland-h: 46px; }
+@media (max-width: 800px) {
+  :root:is([data-look='capybara'], [data-look='raccoon']) { --garland-w: 626px; --garland-h: 40px; }
+  :is([data-look='capybara'], [data-look='raccoon']) .home { padding-top: 34px; }
+}
+/* The garden: each year is an animal or a snack on a pile of apples or pears. */
+:is([data-look='capybara'], [data-look='raccoon']) .garden nav { --size: 26px; }
+:is([data-look='capybara'], [data-look='raccoon']) .garden i { width: 18px; background: var(--pile) bottom / var(--pile-size) repeat-y; }
+:is([data-look='capybara'], [data-look='raccoon']) .garden i::before { left: calc(50% - var(--size) / 2); bottom: calc(100% - 7px); }
+/* The name of a place on the map starts below the feet. */
+:is([data-look='capybara'], [data-look='raccoon']) .spot span { top: calc(100% + 1px); }
