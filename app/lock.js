@@ -3,7 +3,7 @@
 //   diary code   28 random letters and digits that only you have. It is never sent or saved.
 //   diary key    a random key that locks every page and photo. The database has it only in a locked form,
 //                and the diary code opens that.
-//   short code   a code you choose for one device. The device keeps the diary key locked with it, so the diary asks for
+//   passcode     a code you choose for one device. The device keeps the diary key locked with it, so the diary asks for
 //                it each time it opens. It is never sent or saved. The diary code lets you choose a new one.
 //   secret word  a word you choose for the New Year pages. They have a key of their own, which the secret word opens.
 //                The diary code opens it too, so a forgotten word can be replaced. No device keeps this key.
@@ -66,12 +66,12 @@ const openKey = async (vault, code) => openBytes(await keyOfCode(code, fromBase6
 
 /** Makes the key of a new diary. Returns what the database keeps of it. */
 export const createVault = (code) => lockKey(random(KEY_BYTES), code);
-/** The diary key as a device keeps it: locked with the short code. Throws when the diary code is not the right one. */
-export const lockForDevice = async (vault, code, shortCode) => lockWithWord((await openKey(vault, code)).subarray(0, KEY_BYTES), shortCode, OPENS.DEVICE);
+/** The diary key as a device keeps it: locked with the passcode. Throws when the diary code is not the right one. */
+export const lockForDevice = async (vault, code, passcode) => lockWithWord((await openKey(vault, code)).subarray(0, KEY_BYTES), passcode, OPENS.DEVICE);
 /** The same diary key, locked with another code. */
 export const changeCode = async (vault, oldCode, newCode) => lockKey(await openKey(vault, oldCode), newCode);
 
-// ---------- the secret word and the short code ----------
+// ---------- the secret word and the passcode ----------
 
 /** The key of the New Year pages, from the code. `changed` is what the database must keep when the key was made just now, or null. */
 export async function newYearKey(vault, code) {

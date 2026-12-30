@@ -3,13 +3,14 @@
 A diary for the web and iPhone that only you can read. Every page and photo is locked on your device before it is sent, and your own
 [Supabase](https://supabase.com) project stores only the locked form.
 
-- **Home:** what you wrote on this day in other years (or on the days around it), your latest pages, and a button for a random page
-- **Diary:** like a notebook: decades that fold, the years and months in them, the pages of a month, and the page you read. Three buttons on the page show it next to the lists, in the middle, or on the whole screen with narrow lists. A month or a year opens at the page you read there last on this device, or at its first page
+- **Home:** what you wrote on this day in other years (or on the days around it), as many of your latest pages as fit, a button for a random page, and a garden with a flower for each year: the stem is longer when you wrote more pages
+- **Diary:** like a notebook: decades that fold, the years and months in them, the pages of a month, and the page you read. The page fills the screen beside the lists, and two buttons on it make the lists narrow or wide. A month or a year opens at the page you read there last on this device, or at its first page
 - **Calendar:** a month at a glance with the first words or a photo of each day. Press an empty day to write for it
 - **Map:** a flower on each place you wrote from, larger when it has more pages. Press one to see its pages. A place is the title of a page, when it is short. **Find places on the map** looks the names up in a list of cities, and for a small town you press the spot yourself. The list of places also corrects a name on all of its pages at once, such as ĐL to Đà Lạt. No map service is used: the map and the cities are files of the app, and your places are locked like your pages
+- **Address:** the exact address of a page, if you want one. It is locked with the page and only leaves your device when you press **Open in Google Maps**
 - **Search:** without accents "mua" finds mưa, mùa and mua. With accents "mưa" finds only mưa
 - **Photos:** press one to see it large. Drag its corner to change its size on the page
-- **Write:** title or place, weather, mood, photos, and favorites. What you type is kept on the device at once, also without internet, until you press Save
+- **Write:** title or place, address, weather, mood, photos, and favorites. What you type is kept on the device at once, also without internet, until you press Save
 - **Words and Fix dictation:** a list of names and words that dictation gets wrong, and a button that corrects the text with it. You see each change before you use it
 - **Letters to yourself:** a page can have a day that is still to come. It stays out of "Latest pages" until then
 - **New Year:** a category of its own for the page you write once a year, one envelope for each year. It opens only with a secret word, and its pages are never in the calendar, the search or the other lists. You find it below the years in **Diary**. Old ones get there with the import, while New Year is open
@@ -19,9 +20,9 @@ A diary for the web and iPhone that only you can read. Every page and photo is l
 
 - The first device makes a random **diary key**, which locks everything (AES-GCM, 256 bits), and a **diary code** of 28 letters and digits, which opens that key.
 - The code is shown once. It is never sent or saved. Supabase has the key only in a form that the code opens.
-- A new device needs three things: the address of the database, your sign-in, and the diary code. Then you choose a **short code** for that device.
-- The device keeps the key only locked with the short code. It asks for the short code each time you open or refresh the page, and after 15 minutes without a touch. Text you did not save yet stays on the device, locked.
-- The short code is never sent or saved. If you forget it, choose **I forgot the short code** and type your diary code. Each device has its own, and it should not be your New Year word.
+- A new device needs three things: the address of the database, your sign-in, and the diary code. Then you choose a **passcode** for that device.
+- The device keeps the key only locked with the passcode. It asks for the passcode each time you open or refresh the page, and after 15 minutes without a touch. Text you did not save yet stays on the device, locked.
+- The passcode is never sent or saved. If you forget it, choose **I forgot the passcode** and type your diary code. Each device has its own, and it should not be your New Year word.
 - **If you lose the code and all your devices, nobody can open the diary.** Keep the code in two places.
 - **New Year pages have a second lock**, with a key that your secret word opens. No device keeps that key: New Year closes when you press Close, when you reload the page, and after 5 minutes without a touch.
 - If you forget the secret word, choose **I forgot the word** and type your diary code. So the diary code opens everything: don't keep it where somebody else can find it.
@@ -30,10 +31,10 @@ Someone who can see all of GitHub and Supabase still can't read a page. They can
 they were saved. The lock does not protect against:
 
 - someone who uses your device while the diary is open. They can read it, but not the New Year pages while New Year is closed. They do see that the category is there
-- an expert who copies the files of your browser and tries every short code. Six digits are only a million tries; a few words together are much harder
+- an expert who copies the files of your browser and tries every passcode. Six digits are only a million tries; a few words together are much harder
 - someone who can **change** the code in your GitHub account: a changed app could read the diary the next time you open it. Turn on two-step sign-in there
 - another website on the same address. All sites under `<you>.github.io` share one storage in the browser, so their code could reach the locked diary on your device, and read it while it is open. A free GitHub organization gives the diary its own address
-- a lost device where the diary was open. It closes after 15 minutes, but from then on only the short code protects it. Changing the diary code does not change that
+- a lost device where the diary was open. It closes after 15 minutes, but from then on only the passcode protects it. Changing the diary code does not change that
 - text you send with **Fix dictation**, which is read by the service that corrects it (below)
 
 ## Set it up
@@ -55,7 +56,7 @@ You need Node 26 or newer (`nvm use`). There is nothing to install.
 ### 3. First device, on a computer
 
 1. Open the website. Fill in the Project URL and the publishable key of your database. They are in `supabase.config.json` on this computer, which is not in git, and in Supabase.
-2. Sign in, save the diary code it shows, and choose a short code.
+2. Sign in, save the diary code it shows, and choose a passcode.
 3. **Settings → Import a folder**: choose the exported OneNote folder. You see what will be added before anything is saved. Importing again adds only what is missing.
 4. Choose the days of the pages whose name and folder don't agree.
 
@@ -64,7 +65,7 @@ To use it without the website, run `npm start` and open http://localhost:4344.
 ### 4. iPhone
 
 1. Open the site in Safari → **Share → Add to Home Screen**, and open it from there. The icon and Safari don't share what they keep, so set it up only in the icon.
-2. On the computer choose **Settings → Add a device**, send yourself the link, and paste it on the iPhone. Then sign in, type the diary code, and choose a short code.
+2. On the computer choose **Settings → Add a device**, send yourself the link, and paste it on the iPhone. Then sign in, type the diary code, and choose a passcode.
 
 ### 5. Fix dictation (optional)
 
@@ -93,7 +94,7 @@ Anthropic, not through Supabase. By its [policy](https://privacy.claude.com/en/a
 
 ```
 app/                  the website
-  lock.js             the diary code, the short code, and the locking of pages and photos
+  lock.js             the diary code, the passcode, and the locking of pages and photos
   data.js, store.js   your diary: opening, saving, and the locked copies on the device
   supa.js             talks to Supabase
   notes.js, move.js   import and backup; dates.js reads the day from the name of an old page

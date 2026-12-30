@@ -2,7 +2,7 @@
 //   node scripts/make-map.js <folder>
 // The folder needs these files:
 //   ne_50m_land.geojson and ne_50m_admin_0_boundary_lines_land.geojson   https://github.com/nvkelso/natural-earth-vector (geojson/)
-//   cities15000.txt and admin1CodesASCII.txt                              https://download.geonames.org/export/dump/
+//   cities5000.txt and admin1CodesASCII.txt                              https://download.geonames.org/export/dump/
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WORLD, toMap } from '../app/places.js';
@@ -56,14 +56,14 @@ export const BORDERS = '${borders}';
 const regionNames = new Map(read('admin1CodesASCII.txt').trim().split('\n').map((line) => line.split('\t')).map(([code, name]) => [code, name]));
 const regions = [''];
 const regionAt = new Map([['', 0]]);
-const cities = read('cities15000.txt').trim().split('\n').map((line) => line.split('\t')).sort((a, b) => b[14] - a[14]).flatMap((row) => {
+const cities = read('cities5000.txt').trim().split('\n').map((line) => line.split('\t')).sort((a, b) => b[14] - a[14]).flatMap((row) => {
   const [id, name, , , lat, lon, , , country, , code] = row;
   const region = regionNames.get(`${country}.${code}`) ?? '';
   if (!regionAt.has(region)) { regionAt.set(region, regions.length); regions.push(region); }
   const main = name.replaceAll('Ð', 'Đ'); // the Icelandic letter looks the same as the Vietnamese one
   return [main, ...(OTHER_NAMES[id] ?? [])].map((one) => [one, regionAt.get(region), country, Number(lat).toFixed(2), Number(lon).toFixed(2)].join('|'));
 });
-writeFileSync(join(APP, 'cities.js'), `// Made by scripts/make-map.js from GeoNames (geonames.org, CC BY 4.0): cities with more than 15,000 people, the largest first.
+writeFileSync(join(APP, 'cities.js'), `// Made by scripts/make-map.js from GeoNames (geonames.org, CC BY 4.0): cities with more than 5,000 people, the largest first.
 export const REGIONS = ${JSON.stringify(regions)};
 // name|number of the region|country|latitude|longitude
 export const CITIES = ${JSON.stringify(cities.join('\n'))};

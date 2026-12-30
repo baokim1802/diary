@@ -1,5 +1,5 @@
 // Everything before the diary opens: the address of the database, the sign-in, the diary code of a new device,
-// and the short code each time.
+// and the passcode each time.
 // There is no "create account" on purpose: sign-ups are turned off in Supabase and people are added in its dashboard.
 import * as data from './data.js';
 import { makeCode, readCode, showCode } from './lock.js';
@@ -116,29 +116,29 @@ export function codeFrom(text) {
   return code;
 }
 
-const shortCodeFields = () => wordField('Short code for this device', 'short', `At least ${MIN_WORD} letters or digits, and not your New Year word. The diary asks for it each time it opens here`) + wordField('The same short code again', 'again');
-function shortCodeFrom(values) {
-  const shortCode = values.get('short');
-  if (shortCode !== values.get('again')) throw new Error('The two short codes are not the same.');
-  return shortCode;
+const passcodeFields = () => wordField('Passcode for this device', 'passcode', `At least ${MIN_WORD} letters or digits, and not your New Year word. The diary asks for it each time it opens here`) + wordField('The same passcode again', 'again');
+function passcodeFrom(values) {
+  const passcode = values.get('passcode');
+  if (passcode !== values.get('again')) throw new Error('The two passcodes are not the same.');
+  return passcode;
 }
 
-/** Opens the diary with the diary code and chooses a short code: on a new device, or when the short code is forgotten. */
+/** Opens the diary with the diary code and chooses a passcode: on a new device, or when the passcode is forgotten. */
 function typeCode(isForgotten) {
-  const done = form(`<h1>${isForgotten ? 'A new short code' : 'Open your diary here'}</h1><p>Type your diary code, and choose a short code for this device. After that, the short code is enough here.</p><form>
-    ${codeField('Diary code', 'Small letters are fine, and you can leave out the lines')}${shortCodeFields()}
-    <button class="btn primary">Open my diary</button></form>${isForgotten ? '<button class="link" id="back">Back</button>' : ''}`, (values) => data.openDiary(codeFrom(values.get('code')), shortCodeFrom(values)));
+  const done = form(`<h1>${isForgotten ? 'A new passcode' : 'Open your diary here'}</h1><p>Type your diary code, and choose a passcode for this device. After that, the passcode is enough here.</p><form>
+    ${codeField('Diary code', 'Small letters are fine, and you can leave out the lines')}${passcodeFields()}
+    <button class="btn primary">Open my diary</button></form>${isForgotten ? '<button class="link" id="back">Back</button>' : ''}`, (values) => data.openDiary(codeFrom(values.get('code')), passcodeFrom(values)));
   document.getElementById('back')?.addEventListener('click', () => location.reload());
   return done;
 }
 
-/** Asks for the short code. Resolves to false when it is forgotten. */
-function typeShortCode() {
-  const opened = form(`<h1>My Diary</h1><form>${wordField('Short code', 'short')}<button class="btn primary">Open</button></form><button class="link" id="forgot">I forgot the short code</button>`, async (values) => {
-    await data.openWithShortCode(values.get('short'));
+/** Asks for the passcode. Resolves to false when it is forgotten. */
+function typePasscode() {
+  const opened = form(`<h1>My Diary</h1><form>${wordField('Passcode', 'passcode')}<button class="btn primary">Open</button></form><button class="link" id="forgot">I forgot the passcode</button>`, async (values) => {
+    await data.openWithPasscode(values.get('passcode'));
     return true;
   });
-  document.getElementById('f-short').focus();
+  document.getElementById('f-passcode').focus();
   return Promise.race([opened, new Promise((resolve) => document.getElementById('forgot').addEventListener('click', () => resolve(false)))]);
 }
 
@@ -147,10 +147,10 @@ async function newCode() {
   await form(`<h1>Your diary code</h1><p>This code opens your diary on a new device. Write it down or save it in a password manager, <b>in two places</b>.</p>
     <p class="big-code">${showCode(code)}</p>
     <p>It is shown only now and is not saved anywhere. If you lose it and all your devices, <b>nobody can open the diary again</b>.</p><form>
-    ${codeField('Type or paste it from where you saved it')}${shortCodeFields()}
+    ${codeField('Type or paste it from where you saved it')}${passcodeFields()}
     <button class="btn primary">I saved it, open my diary</button></form>`, async (values) => {
     if (codeFrom(values.get('code')) !== code) throw new Error('This is not the same code. Check what you saved.');
-    await data.createDiary(code, shortCodeFrom(values));
+    await data.createDiary(code, passcodeFrom(values));
   });
 }
 
@@ -161,8 +161,8 @@ export async function openDevice() {
   data.connect(data.connection.load());
   const notice = await useEmailLink(link);
   if (!data.db.user) await signIn(notice);
-  if (await data.hasShortCode()) {
-    if (!await typeShortCode()) await typeCode(true);
+  if (await data.hasPasscode()) {
+    if (!await typePasscode()) await typeCode(true);
     return;
   }
   page('<p class="loading">Looking for your diary…</p>');

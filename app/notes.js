@@ -9,7 +9,7 @@ import { fileMark } from './text.js';
 const PAGE_FILE = /\.md$/i;
 const HIDDEN = /(^|\/)\./; // folders such as .obsidian
 const DETAILS = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
-const DETAIL = { ONENOTE_ID: 'onenote-id', ID: 'diary-id', DATE: 'date', TITLE: 'title', WEATHER: 'weather', MOOD: 'mood', FAVORITE: 'favorite', NEW_YEAR: 'new-year' };
+const DETAIL = { ONENOTE_ID: 'onenote-id', ID: 'diary-id', DATE: 'date', TITLE: 'title', ADDRESS: 'address', WEATHER: 'weather', MOOD: 'mood', FAVORITE: 'favorite', NEW_YEAR: 'new-year' };
 const SIGNS = [[/☀\uFE0F?/gu, WEATHER.SUNNY], [/☁\uFE0F?/gu, WEATHER.CLOUDY], [/☂\uFE0F?/gu, WEATHER.RAINY]];
 const EMBED = /\n?(?:!\[\[([^\]|]+)(?:\|(\d+)?[^\]]*)?\]\]|!\[[^\]]*\]\(<?([^)>]+)>?\))[ \t]*\n?/g; // with the line it stands on. A number after | is the width of the photo
 
@@ -71,7 +71,7 @@ function pageFrom(details, name, folders, path) {
   const year = Number(details[DETAIL.NEW_YEAR]) || null;
   if (day || year) {
     return {
-      ...emptyPage(day), year, title: details[DETAIL.TITLE] ?? '', weather: details[DETAIL.WEATHER] || null, mood: details[DETAIL.MOOD] || null, favorite: details[DETAIL.FAVORITE] === 'true',
+      ...emptyPage(day), year, title: details[DETAIL.TITLE] ?? '', address: details[DETAIL.ADDRESS] ?? '', weather: details[DETAIL.WEATHER] || null, mood: details[DETAIL.MOOD] || null, favorite: details[DETAIL.FAVORITE] === 'true',
       origin: { id: details[DETAIL.ONENOTE_ID] || details[DETAIL.ID] || path, name, folder: folders.join('/'), choices: [] },
     };
   }
@@ -100,7 +100,7 @@ export function backupText(page) {
   const nameOf = new Map(files.map(({ file, path }) => [file.id, `${path.split('/').at(-1)}${file.shown ? `|${file.shown}` : ''}`]));
   const details = {
     [DETAIL.ID]: page.id, [DETAIL.ONENOTE_ID]: page.origin?.id, [DETAIL.DATE]: page.date, [DETAIL.TITLE]: page.title && JSON.stringify(page.title),
-    [DETAIL.WEATHER]: page.weather, [DETAIL.MOOD]: page.mood, [DETAIL.FAVORITE]: page.favorite || null, [DETAIL.NEW_YEAR]: page.year,
+    [DETAIL.ADDRESS]: page.address && JSON.stringify(page.address), [DETAIL.WEATHER]: page.weather, [DETAIL.MOOD]: page.mood, [DETAIL.FAVORITE]: page.favorite || null, [DETAIL.NEW_YEAR]: page.year,
   };
   const lines = Object.entries(details).filter(([, value]) => value).map(([name, value]) => `${name}: ${value}`);
   let text = page.text;

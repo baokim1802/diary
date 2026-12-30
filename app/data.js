@@ -44,15 +44,15 @@ export function connect(to) {
 const mine = () => `user_id=eq.${db.user.id}`;
 
 const savedKey = () => store.get(BOX.KEYS, db.user.id);
-/** True when a short code opens the diary here. A key from before there were short codes does not count. */
-export const hasShortCode = async () => Boolean((await savedKey())?.lockedKey);
-export async function openWithShortCode(shortCode) {
+/** True when a passcode opens the diary here. A key from before there were passcodes does not count. */
+export const hasPasscode = async () => Boolean((await savedKey())?.lockedKey);
+export async function openWithPasscode(passcode) {
   const saved = await savedKey();
-  try { key = await lockbox.openWithWord(saved, shortCode, OPENS.DEVICE); } catch { throw new Error('This is not the short code of this device.'); }
+  try { key = await lockbox.openWithWord(saved, passcode, OPENS.DEVICE); } catch { throw new Error('This is not the passcode of this device.'); }
 }
-async function keepKey(locked, shortCode) {
+async function keepKey(locked, passcode) {
   await store.put(BOX.KEYS, db.user.id, locked);
-  await openWithShortCode(shortCode);
+  await openWithPasscode(passcode);
 }
 
 const loadVault = async () => (await db.select(TABLE.VAULT, `${mine()}&order=user_id`))[0] ?? null;
@@ -63,20 +63,20 @@ export async function hasDiary() {
   if ((await db.select(TABLE.PAGES, 'select=id&order=id')).length) throw new Error('This account has pages, but the locked key that opens them is missing in the database. Restore the row in diary_vault, or use a device that is still open.');
   return false;
 }
-export async function createDiary(code, shortCode) {
+export async function createDiary(code, passcode) {
   const vault = await lockbox.createVault(code);
   await db.insert(TABLE.VAULT, vault);
   await store.clear(); // the new key opens nothing that was here before
-  await keepKey(await lockbox.lockForDevice(vault, code, shortCode), shortCode);
+  await keepKey(await lockbox.lockForDevice(vault, code, passcode), passcode);
 }
-/** Opens the diary with the diary code, and chooses the short code of this device. Drafts that are here stay. */
-export async function openDiary(code, shortCode) {
+/** Opens the diary with the diary code, and chooses the passcode of this device. Drafts that are here stay. */
+export async function openDiary(code, passcode) {
   const vault = await loadVault();
   let locked;
-  try { locked = await lockbox.lockForDevice(vault, code, shortCode); } catch { throw new Error('This code does not open the diary. Check each letter and try again.'); }
+  try { locked = await lockbox.lockForDevice(vault, code, passcode); } catch { throw new Error('This code does not open the diary. Check each letter and try again.'); }
   // One account per device: what another account left is removed first.
   if (!(await store.ids(BOX.KEYS)).includes(db.user.id)) await store.clear();
-  await keepKey(locked, shortCode);
+  await keepKey(locked, passcode);
 }
 /** Locks the diary key with a new code. The old code stops working for new devices. */
 export async function replaceCode(oldCode, newCode) {

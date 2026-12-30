@@ -44,11 +44,10 @@ export const arrow = (way, href, label) => `<a class="arrow ${flowerOf(label)}" 
 
 const VIEW_BUTTON = {
   [VIEW.LISTS]: ['M1.5 2.5h13v11h-13zM5 2.5v11M8.5 2.5v11', 'Show the lists'],
-  [VIEW.MIDDLE]: ['M4.5 2.5h7v11h-7zM1 5v6M15 5v6', 'Page in the middle'],
   [VIEW.FULL]: ['M9.5 1.5h5v5M14.5 1.5l-5 5M6.5 14.5h-5v-5M1.5 14.5l5-5', 'Use the whole screen'],
 };
-/** The buttons that choose how a page is shown. `views` are the ones that make sense for this page. */
-export const viewButtons = (id, views, chosen) => `<div class="views" role="group" aria-label="How the page is shown">${views.map((view) => { const [icon, label] = VIEW_BUTTON[view]; return `<button data-do="view" data-view="${view}" data-id="${id}" aria-pressed="${view === chosen}" aria-label="${label}" title="${label}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${icon}"/></svg></button>`; }).join('')}</div>`;
+/** The buttons that choose how a page is shown. */
+export const viewButtons = (id, chosen) => `<div class="views" role="group" aria-label="How the page is shown">${Object.values(VIEW).map((view) => { const [icon, label] = VIEW_BUTTON[view]; return `<button data-do="view" data-view="${view}" data-id="${id}" aria-pressed="${view === chosen}" aria-label="${label}" title="${label}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${icon}"/></svg></button>`; }).join('')}</div>`;
 
 export const empty = (text) => `<p class="empty">${text}</p>`;
 
@@ -66,7 +65,7 @@ export function field(label, name, { value = '', type = 'text', required = false
   return `<div class="field"><label for="f-${name}">${esc(label)}${star}</label><input type="${type}" id="f-${name}" name="${name}" ${required ? 'required' : ''} ${attrs} value="${esc(value)}">${hint ? `<small>${hint}</small>` : ''}</div>`;
 }
 
-/** A field for the secret word or the short code. It is hidden like a password, but the browser does not offer to save it in place of your real password. */
+/** A field for the secret word or the passcode. It is hidden like a password, but the browser does not offer to save it in place of your real password. */
 export const wordField = (label, name, hint = '') => field(label, name, { required: true, attrs: `class="hidden-word" minlength="${MIN_WORD}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"`, hint });
 
 /** Buttons to choose one of a few signs, or none. */

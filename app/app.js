@@ -17,7 +17,7 @@ const DRAFT_MS = 400; // how long after the last letter the draft is kept
 const SEARCH_MS = 200;
 const SYNC_AFTER_MS = 60_000; // look for changes when you come back after this time
 const CLOSE_AFTER_MS = 5 * 60_000; // New Year closes by itself when nothing is touched for this time
-const LOCK_AFTER_MS = 15 * 60_000; // the whole diary closes after this time and asks for the short code
+const LOCK_AFTER_MS = 15 * 60_000; // the whole diary closes after this time and asks for the passcode
 const CHECK_MS = 10_000; // how often the app looks if it is time to close
 const THEME_KEY = 'diary:theme';
 const THEMES = [['', 'Like my device'], ['light', 'Pink'], ['dark', 'Evening']];
@@ -38,7 +38,7 @@ function address() {
   return { place, id, params: new URLSearchParams(query) };
 }
 const pathOf = (page) => `${isSecret(page) ? PLACE.NEW_YEAR : PLACE.PAGE}/${page.id}`;
-const chosenView = () => localStorage.getItem(VIEW_KEY) ?? VIEW.LISTS;
+const chosenView = () => (localStorage.getItem(VIEW_KEY) === VIEW.FULL ? VIEW.FULL : VIEW.LISTS);
 const go = (path) => { if (location.hash === `#/${path}`) show(); else location.hash = `#/${path}`; };
 
 let writing = null; // the page that is being written: { page, version, beforeFix }
@@ -69,6 +69,7 @@ async function show() {
   document.querySelectorAll('.row-page[aria-current], .years [aria-current]').forEach((el) => el.scrollIntoView({ block: 'nearest' }));
   showFiles();
   offerMore();
+  fitLatest();
   const read = $('.book .paper');
   if (id && read && isVisible(read)) await data.rememberRead(data.pages.get(read.dataset.id));
   if (place === PLACE.MAP) await map.start(showFiles);
@@ -81,7 +82,7 @@ function newYear(id, params, drafts) {
   if (params.get('word') === 'new') return pages.secretWord(false);
   if (!data.isNewYearOpen()) return pages.closedNewYear();
   const page = data.newYear.get(id);
-  return page ? pages.newYearPage(page, chosenView()) : pages.newYears(drafts);
+  return page ? pages.newYearPage(page) : pages.newYears(drafts);
 }
 
 async function closeNewYear() {
@@ -100,7 +101,7 @@ async function closeNewYear() {
 let touched = Date.now();
 const stayOpen = () => { touched = Date.now(); };
 
-/** Closes the diary. The page loads again, so nothing stays open in memory, and asks for the short code. */
+/** Closes the diary. The page loads again, so nothing stays open in memory, and asks for the passcode. */
 async function lockDiary() {
   if (busy) return stayOpen();
   document.body.hidden = true; // at once, so nothing can be read while the draft is kept
@@ -131,6 +132,17 @@ async function closeIdle() {
 function offerMore() {
   const box = $('.memories');
   if (box) $('[data-do=more-memories]').hidden = box.scrollHeight <= box.clientHeight + 1;
+}
+
+/** Shows as many of the latest pages as fit on the screen, and hides the others. */
+function fitLatest() {
+  const box = $('.lately .rows');
+  if (!box) return;
+  const rows = [...box.children];
+  for (const el of rows) el.hidden = false;
+  const { bottom } = box.getBoundingClientRect();
+  const isCut = rows.map((el) => el.getBoundingClientRect().bottom > bottom + 1);
+  rows.forEach((el, i) => { el.hidden = isCut[i]; });
 }
 
 // ---------- photos ----------
@@ -203,13 +215,13 @@ const editor = () => $('.writing');
 function readForm() {
   const values = new FormData(editor());
   if (isSecret(writing.page)) writing.page.year = Number(values.get('year')) || writing.page.year;
-  else writing.page.weather = values.get('weather');
+  else Object.assign(writing.page, { weather: values.get('weather'), address: values.get('address').normalize('NFC').trim() });
   Object.assign(writing.page, {
     date: values.get('date') || null, title: values.get('title').trim(), mood: values.get('mood'),
     text: fromWriting(values.get('text').normalize('NFC'), writing.page.files).trim(),
   });
 }
-const isEmpty = (page) => !page.text && !page.title && !page.files.length;
+const isEmpty = (page) => !page.text && !page.title && !page.address && !page.files.length;
 
 async function startWriting(id, params) {
   const year = Number(params.get('new-year')) || null;
@@ -329,7 +341,7 @@ const settingsSheet = () => openSheet('Settings', `
   <h3>Dictation helper</h3><p>${data.settings.helperKey ? 'Ready to use.' : 'Not set up yet.'} <button class="link" data-do="helper">${data.settings.helperKey ? 'Change the key' : 'Set it up'}</button></p>
   <h3>Devices</h3><p>On a new device you need the link below, your sign-in, and your diary code.</p>
   <div class="row"><button class="btn" data-do="copy-link">Add a device</button><button class="btn" data-do="new-code">Make a new code</button></div>
-  <h3>This device</h3><p>Signed in as ${esc(data.db.user.email)}. The diary closes when you close or refresh the page, and after ${LOCK_AFTER_MS / 60_000} minutes without a touch. To change the short code, refresh the page and choose <b>I forgot the short code</b>.</p><p>Signing out removes the diary from this device. To open it here again you need the diary code.</p>
+  <h3>This device</h3><p>Signed in as ${esc(data.db.user.email)}. The diary closes when you close or refresh the page, and after ${LOCK_AFTER_MS / 60_000} minutes without a touch. To change the passcode, refresh the page and choose <b>I forgot the passcode</b>.</p><p>Signing out removes the diary from this device. To open it here again you need the diary code.</p>
   <button class="btn" data-do="sign-out">Sign out</button>`);
 
 const helperSheet = () => openSheet('Dictation helper', `<p>When you press <b>Fix dictation</b>, the text you are writing, or the part you selected, and your list of words are sent to Anthropic, which corrects them. This is the only time text leaves your device unlocked. Nothing is sent by itself.</p>
@@ -618,7 +630,7 @@ function listen() {
   window.addEventListener('pageshow', (e) => { if (e.persisted) lockDiary().catch(problem); }); // you left the page and came back with the Back button
   window.addEventListener('hashchange', () => show().catch(problem));
   window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
-  window.addEventListener('resize', offerMore);
+  window.addEventListener('resize', () => { offerMore(); fitLatest(); });
   let last = Date.now();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { if (writing?.isChanged) keepDraft().catch(problem); last = Date.now(); return; }

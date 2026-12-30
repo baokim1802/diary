@@ -5,25 +5,28 @@ import { yearOf } from './dates.js';
 import { row } from './pages.js';
 import { MAX_PLACE, WORLD, citiesLike, citiesNamed, groupPins, inheritSpot, isSamePlace, placesOf, readCities, toMap, toSpot, withSpot } from './places.js';
 import { esc } from './text.js';
-import { closeSheet, empty, field, flowerOf, openSheet, plural, toast } from './ui.js';
+import { closeSheet, empty, field, openSheet, plural, toast } from './ui.js';
 
 const MAX_ZOOM = 20; // pixels for one step of the map: close enough to tell two neighbouring towns apart
 const CITY_ZOOM = 0.6; // how close the map goes to one place
 const ZOOM_STEP = 2; // for the + and - buttons
 const WHEEL_SPEED = 0.0016;
-const NEAR = 62; // pixels. Flowers that are closer than this become one
+const NEAR = 90; // pixels. Flowers that are closer than this become one, so their names do not cover each other
 const ROOM = 70; // pixels to keep free around the places when the map moves to them
 const DRAG = 6; // pixels. A smaller move is a press
 const FLY_MS = 450;
 const SMALLEST = 24; // pixels of a flower with one page
 const GROW = 4.5; // pixels that a flower gets for twice as many pages
 const MAX_CITIES = 12;
+// Numbers of the flowers in style.css, in an order that keeps colors that look alike apart.
+const FLOWERS = [8, 10, 3, 9, 0, 4, 6, 7, 2, 5, 1];
 
 let view = null; // the middle of the map and the pixels for one step: { x, y, zoom }. null shows the whole world
 let chosen = null; // the name of the place that is open in the list
 let together = null; // names of places on the same spot, after you pressed their flower
 let picking = null; // the name of the place whose spot you press next
 let spotted = []; // the places that have a spot, kept so that moving the map stays quick
+let flowers = new Map(); // the name of a place on the map -> the class of its flower
 let groups = []; // the flowers that are on the map now
 let cities = null;
 let afterDraw = () => {};
@@ -56,8 +59,14 @@ export async function start(drawn) {
   $('.world .land')?.setAttribute('d', LAND);
   $('.world .borders')?.setAttribute('d', BORDERS);
 }
+/** Gives the places a flower in turn, so all kinds are on the map. The place you wrote from first is the first one, so a new place does not change the others. */
+function chooseFlowers(list) {
+  const oldestFirst = list.toSorted((a, b) => a.pages[0].date.localeCompare(b.pages[0].date) || a.name.localeCompare(b.name));
+  return new Map(oldestFirst.map(({ name }, i) => [name, `flower${FLOWERS[i % FLOWERS.length]}`]));
+}
 function draw() {
   spotted = places().filter((place) => place.spot);
+  flowers = chooseFlowers(spotted);
   drawMap();
   $('.places').innerHTML = list();
   $('.places').scrollTop = 0;
@@ -171,7 +180,7 @@ function drawMap() {
     const { name } = group.pins[0].place;
     const more = group.pins.length > 1 ? ` +${group.pins.length - 1}` : '';
     const isChosen = chosen && group.pins.some((pin) => isSamePlace(pin.place.name, chosen));
-    return `<button class="spot ${flowerOf(name)}" data-do="open-spot" data-at="${i}" ${isChosen ? 'aria-current="true"' : ''} style="left: ${group.x}px; top: ${group.y}px; --size: ${Math.round(SMALLEST + GROW * Math.log2(count))}px" aria-label="${esc(name)}${more ? ` and ${group.pins.length - 1} more` : ''}, ${plural(count, 'page')}"><span>${esc(name)}${more}</span></button>`;
+    return `<button class="spot ${flowers.get(name)}" data-do="open-spot" data-at="${i}" ${isChosen ? 'aria-current="true"' : ''} style="left: ${group.x}px; top: ${group.y}px; --size: ${Math.round(SMALLEST + GROW * Math.log2(count))}px" aria-label="${esc(name)}${more ? ` and ${group.pins.length - 1} more` : ''}, ${plural(count, 'page')}"><span>${esc(name)}${more}</span></button>`;
   }).join('');
   $('.pick').hidden = !picking;
   if (picking) $('.pick').innerHTML = `Go closer and press the spot of <b>${esc(picking)}</b>. <button class="link" data-do="stop-picking">Cancel</button>`;

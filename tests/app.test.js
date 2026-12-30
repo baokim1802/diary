@@ -12,9 +12,9 @@ import { esc, fileMark, find, fromWriting, snippet, toHtml, toWriting } from '..
 import { createZip } from '../app/zip.js';
 
 const LINE = 'Hôm nay trời mưa, đi ăn phở với bạn 🌧️';
-const SHORT_CODE = '246810';
+const PASSCODE = '246810';
 /** The diary key, opened the way a new device does it. */
-const openVault = async (vault, code) => openWithWord(await lockForDevice(vault, code, SHORT_CODE), SHORT_CODE, OPENS.DEVICE);
+const openVault = async (vault, code) => openWithWord(await lockForDevice(vault, code, PASSCODE), PASSCODE, OPENS.DEVICE);
 const newDiary = async (code) => { const vault = await createVault(code); return { vault, key: await openVault(vault, code) }; };
 
 test('the code opens the diary, also when it is typed in another way', async () => {
@@ -50,18 +50,18 @@ test('a new code opens the same diary and the old one stops', async () => {
   await assert.rejects(changeCode(vault, after, before));
 });
 
-test('a device keeps the diary key only locked with the short code', async () => {
+test('a device keeps the diary key only locked with the passcode', async () => {
   const code = makeCode();
   const { key, vault } = await newDiary(code);
   const body = await lock(key, 'a', { text: LINE });
-  const saved = await lockForDevice(vault, code, SHORT_CODE);
+  const saved = await lockForDevice(vault, code, PASSCODE);
   assert.deepEqual(Object.keys(saved).sort(), ['lockedKey', 'rounds', 'salt']);
-  assert.ok(!JSON.stringify(saved).includes(SHORT_CODE));
-  assert.equal((await unlock(await openWithWord(saved, SHORT_CODE, OPENS.DEVICE), 'a', body)).text, LINE);
+  assert.ok(!JSON.stringify(saved).includes(PASSCODE));
+  assert.equal((await unlock(await openWithWord(saved, PASSCODE, OPENS.DEVICE), 'a', body)).text, LINE);
   await assert.rejects(openWithWord(saved, '246811', OPENS.DEVICE));
-  await assert.rejects(openWithWord(saved, SHORT_CODE, OPENS.NEW_YEAR));
-  await assert.rejects(lockForDevice(vault, makeCode(), SHORT_CODE));
-  // A forgotten short code is replaced with the diary code, and opens the same diary.
+  await assert.rejects(openWithWord(saved, PASSCODE, OPENS.NEW_YEAR));
+  await assert.rejects(lockForDevice(vault, makeCode(), PASSCODE));
+  // A forgotten passcode is replaced with the diary code, and opens the same diary.
   const again = await lockForDevice(vault, code, 'another code');
   assert.equal((await unlock(await openWithWord(again, 'another code', OPENS.DEVICE), 'a', body)).text, LINE);
 });
@@ -129,11 +129,11 @@ test('reads a page from OneNote', async () => {
 });
 
 test('a backup can be imported again without a loss', async () => {
-  const page = { ...emptyPage('2012-02-19'), id: 'aaaaaaaa-1', title: 'Đà Lạt: "vui"', text: `một\n${fileMark('f1')}\nhai`, weather: WEATHER.SUNNY, mood: 'happy', favorite: true, files: [{ id: 'f1', type: FILE_TYPE.JPEG, shown: 320 }, { id: 'f2', type: FILE_TYPE.PNG }] };
+  const page = { ...emptyPage('2012-02-19'), id: 'aaaaaaaa-1', title: 'Đà Lạt: "vui"', address: '1 Trần Phú, "Phường 3": Đà Lạt', text: `một\n${fileMark('f1')}\nhai`, weather: WEATHER.SUNNY, mood: 'happy', favorite: true, files: [{ id: 'f1', type: FILE_TYPE.JPEG, shown: 320 }, { id: 'f2', type: FILE_TYPE.PNG }] };
   const { path, files } = backupNames(page);
   const { found, attachments } = await readFolder([file(path, backupText(page)), ...files.map((f) => file(f.path, 'x'))]);
   const [{ page: back, embeds, sizes }] = found;
-  for (const name of ['date', 'title', 'weather', 'mood', 'favorite']) assert.equal(back[name], page[name], name);
+  for (const name of ['date', 'title', 'address', 'weather', 'mood', 'favorite']) assert.equal(back[name], page[name], name);
   assert.equal(back.origin.id, page.id);
   assert.equal(embeds.filter((name) => attachments.has(name)).length, 2);
   assert.deepEqual(sizes, [320, null]);
@@ -238,6 +238,7 @@ test('finds cities by name', () => {
   assert.equal(labels('Redlands')[0], 'Redlands, California, United States');
   assert.deepEqual(labels('da lat'), labels('Đà Lạt'));
   assert.equal(labels('Sài Gòn').length, 1);
+  assert.deepEqual(labels('Lake Arrowhead'), ['Lake Arrowhead, California, United States']);
   assert.deepEqual(labels('Tokyo, Japan'), ['Tokyo, Tokyo, Japan']);
   assert.deepEqual([...labels('ĐL'), ...labels('')], []);
   assert.ok(citiesLike(cities, 'san d', 5).some((city) => city.name === 'San Diego'));
