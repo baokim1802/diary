@@ -4,7 +4,7 @@ import { SHORT_DAY, addDays, addMonths, daysInMonth, isDay, monthKey, monthName,
 import { MIN_WORD, MOOD_LABEL, VIEW, WEATHER_LABEL, YEAR, isSecret, isSound } from './rules.js';
 import { MAX_ADDRESS, MAX_PLACE, hasPlace, isPlaceName, isSamePlace, tidy } from './places.js';
 import { bare, countWords, esc, filesIn, find, snippet, toHtml, toWriting } from './text.js';
-import { arrow, choice, empty, field, flowerOf, plural, signs, signsOf, titleOf, viewButtons, wordField } from './ui.js';
+import { arrow, calendarButton, choice, empty, field, flowerOf, plural, signs, signsOf, titleOf, viewButtons, wordField } from './ui.js';
 
 const MAX_FOUND = 100;
 const MAX_TITLE = 120; // letters, for a New Year page and for old pages with a sentence as their title
@@ -125,11 +125,14 @@ function wordsOf(page) {
 
 export const addressLine = (address) => (address ? `<p class="address">${esc(address)} <a href="${esc(MAPS + encodeURIComponent(address))}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>` : '');
 
-function paper(page, view) {
+/** The < beside the date. `from` is the screen where you opened the page. */
+const returnLink = (from) => (from ? `<a class="return" href="${esc(from.hash)}" aria-label="Back to ${from.name}" title="Back to ${from.name}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2 4 8l6 6"/></svg></a>` : '');
+
+function paper(page, view, from) {
   const order = page.date ? data.dated() : data.undated();
   const at = order.findIndex((other) => other.id === page.id);
-  return `<article class="paper" data-id="${page.id}"><header><div class="turn">${viewButtons(page.id, view)}${order[at - 1] ? arrow('back', pageLink(order[at - 1]), 'The page before') : ''}${order[at + 1] ? arrow('next', pageLink(order[at + 1]), 'The next page') : ''}</div>
-    <h1>${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${page.date ? titleOf(page) : esc(page.origin.folder)}</p>${addressLine(data.book().ofPage(page))}</header>
+  return `<article class="paper" data-id="${page.id}"><header><div class="turn">${viewButtons(page.id, view, page.date && monthKey(page.date))}${order[at - 1] ? arrow('back', pageLink(order[at - 1]), 'The page before') : ''}${order[at + 1] ? arrow('next', pageLink(order[at + 1]), 'The next page') : ''}</div>
+    <h1>${returnLink(from)}${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${page.date ? titleOf(page) : esc(page.origin.folder)}</p>${addressLine(data.book().ofPage(page))}</header>
     ${page.date ? '' : '<p class="notice">The day of this page is not known. <a href="#/check">Choose it</a></p>'}
     ${wordsOf(page)}
     <footer><small>${plural(countWords(page.text), 'word')}</small><button class="btn" data-do="favorite" data-id="${page.id}" aria-pressed="${page.favorite}">${page.favorite ? 'A favorite' : 'Add to favorites'}</button>
@@ -137,7 +140,7 @@ function paper(page, view) {
 }
 
 /** Three columns on a computer. The page takes all the room beside the lists, and `view` can make the lists narrow. On a phone only the last one that was chosen is on the screen. */
-export function diary(month, page, view) {
+export function diary(month, page, view, from = null) {
   const latest = data.past().at(-1) ?? data.dated().at(-1);
   if (!latest && !data.undated().length) return `<div class="page">${empty('Your diary is empty. Write the first page, or import your old diary in Settings.')}<p class="alone">${TO_NEW_YEAR}</p></div>`;
   const shown = month ?? (latest ? monthKey(latest.date) : NO_DATE);
@@ -147,8 +150,8 @@ export function diary(month, page, view) {
   const shownAs = open ? view : VIEW.LISTS;
   return `<div class="page book" data-level="${level}" data-view="${shownAs}">
     ${years(shown, shownAs === VIEW.LISTS ? null : open)}
-    <section class="month"><header><a class="link up" href="#/diary">All months</a><h2>${monthTitle(shown)}</h2></header><div class="rows">${list.map((one) => row(one, { chosen: one.id === open?.id })).join('') || empty('No pages in this month.')}</div></section>
-    <section class="reading"><a class="link up" href="#/diary/${shown}">${monthTitle(shown)}</a>${open ? paper(open, shownAs) : empty('Choose a page to read.')}</section></div>`;
+    <section class="month"><header><a class="link up" href="#/diary">All months</a><h2>${monthTitle(shown)}</h2>${shown === NO_DATE ? '' : calendarButton(shown)}</header><div class="rows">${list.map((one) => row(one, { chosen: one.id === open?.id })).join('') || empty('No pages in this month.')}</div></section>
+    <section class="reading"><a class="link up" href="#/diary/${shown}">${monthTitle(shown)}</a>${open ? paper(open, shownAs, from) : empty('Choose a page to read.')}</section></div>`;
 }
 export const monthOfPage = (page) => (page.date ? monthKey(page.date) : NO_DATE);
 

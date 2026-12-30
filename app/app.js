@@ -55,7 +55,25 @@ const go = (path) => { if (location.hash === `#/${path}`) show(); else location.
 // The page that is being written: { page, version, beforeFix, usual, here }. `usual` is the place that the app filled in by itself, and `here` is your position after you pressed Use my location.
 let writing = null;
 
+// The screens where you open a page, with their names for the < beside its date. It brings you back to the last one.
+const OPENERS = { [PLACE.HOME]: 'Home', [PLACE.CALENDAR]: 'the calendar', [PLACE.MAP]: 'the map', [PLACE.SEARCH]: 'the search', [PLACE.CHECK]: 'the pages without a date' };
+const SCROLLED = ['#main', '.memories', '.places']; // the parts of these screens that scroll
+let screen = null; // what is on the screen: { place, hash }
+let from = null; // the last of these screens: { name, hash, scrolled, opened }
+
+/** Remembers how a screen looks before another one takes its place. */
+function rememberScreen() {
+  if (!screen || !OPENERS[screen.place]) return;
+  from = { name: OPENERS[screen.place], hash: screen.hash, scrolled: SCROLLED.map((part) => $(part)?.scrollTop ?? 0), opened: [...document.querySelectorAll('.places details')].map((years) => years.open) };
+}
+/** Puts the years and the scrolling back as they were. */
+function restoreScreen({ scrolled, opened }) {
+  document.querySelectorAll('.places details').forEach((years, i) => { years.open = opened[i] ?? years.open; });
+  SCROLLED.forEach((part, i) => { if ($(part)) $(part).scrollTop = scrolled[i]; });
+}
+
 async function show() {
+  rememberScreen();
   const { place, id, params } = address();
   if (writing && !(place === PLACE.WRITE && id === writing.page.id)) await leaveWriting();
   const drafts = (await Promise.all((await data.draftIds()).map(data.getDraft))).filter((draft) => draft && !draft.sealed);
@@ -63,7 +81,7 @@ async function show() {
   const html = {
     [PLACE.HOME]: () => pages.home(params, usual),
     [PLACE.DIARY]: () => pages.diary(id, null, chosenView()),
-    [PLACE.PAGE]: () => { const page = data.pages.get(id); return page ? pages.diary(pages.monthOfPage(page), page, chosenView()) : pages.diary(null, null, chosenView()); },
+    [PLACE.PAGE]: () => { const page = data.pages.get(id); return page ? pages.diary(pages.monthOfPage(page), page, chosenView(), from) : pages.diary(null, null, chosenView()); },
     [PLACE.CALENDAR]: () => pages.calendar(params),
     [PLACE.MAP]: map.screen,
     [PLACE.SEARCH]: () => pages.search(params),
@@ -85,6 +103,10 @@ async function show() {
   const read = $('.book .paper');
   if (id && read && isVisible(read)) await data.rememberRead(data.pages.get(read.dataset.id));
   if (place === PLACE.MAP) await map.start(showFiles);
+  screen = { place, hash: location.hash };
+  if ([PLACE.PAGE, PLACE.WRITE].includes(place)) return;
+  if (from?.hash === location.hash) restoreScreen(from);
+  from = null;
 }
 
 function showTitle() {
@@ -707,6 +729,7 @@ function searchNow() {
   const values = new FormData($('.ask-for'));
   const params = new URLSearchParams([...values].filter(([, value]) => value));
   history.replaceState(null, '', `#/${PLACE.SEARCH}?${params}`);
+  screen.hash = location.hash;
   $('#results').innerHTML = pages.results(values.get('q'), values.get('only') ?? '');
   showFiles();
 }

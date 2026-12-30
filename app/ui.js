@@ -48,8 +48,10 @@ const VIEW_BUTTON = {
   [VIEW.LISTS]: ['M1.5 2.5h13v11h-13zM5 2.5v11M8.5 2.5v11', 'Show the lists'],
   [VIEW.FULL]: ['M9.5 1.5h5v5M14.5 1.5l-5 5M6.5 14.5h-5v-5M1.5 14.5l5-5', 'Use the whole screen'],
 };
-/** The buttons that choose how a page is shown. */
-export const viewButtons = (id, chosen) => `<div class="views" role="group" aria-label="How the page is shown">${Object.values(VIEW).map((view) => { const [icon, label] = VIEW_BUTTON[view]; return `<button data-do="view" data-view="${view}" data-id="${id}" aria-pressed="${view === chosen}" aria-label="${label}" title="${label}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${icon}"/></svg></button>`; }).join('')}</div>`;
+/** The button that opens a month in the calendar. */
+export const calendarButton = (month) => `<a class="to-calendar" href="#/calendar?month=${month}" aria-label="Show this month in the calendar" title="Show this month in the calendar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12v10.5H2zM2 7h12M5 1.5v3.5M11 1.5v3.5"/></svg></a>`;
+/** The buttons that choose how a page is shown. A page without a day has no `month`, so it is not in the calendar. */
+export const viewButtons = (id, chosen, month) => `<div class="views" role="group" aria-label="How the page is shown">${Object.values(VIEW).map((view) => { const [icon, label] = VIEW_BUTTON[view]; return `<button data-do="view" data-view="${view}" data-id="${id}" aria-pressed="${view === chosen}" aria-label="${label}" title="${label}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${icon}"/></svg></button>`; }).join('')}${month ? calendarButton(month) : ''}</div>`;
 
 export const empty = (text) => `<p class="empty">${text}</p>`;
 
