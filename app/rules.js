@@ -3,8 +3,8 @@
 export const TABLE = { VAULT: 'diary_vault', PAGES: 'diary_pages', SETTINGS: 'diary_settings' };
 export const BUCKET = 'diary-files';
 
-export const WEATHER = { SUNNY: 'sunny', CLOUDY: 'cloudy', RAINY: 'rainy', COLD: 'cold' };
-export const WEATHER_LABEL = { [WEATHER.SUNNY]: 'Sunny', [WEATHER.CLOUDY]: 'Cloudy', [WEATHER.RAINY]: 'Rainy', [WEATHER.COLD]: 'Cold' };
+export const WEATHER = { SUNNY: 'sunny', CLOUDY: 'cloudy', LIGHT_RAIN: 'light-rain', RAINY: 'rainy', HEAVY_RAIN: 'heavy-rain', THUNDER: 'thunder', COLD: 'cold' };
+export const WEATHER_LABEL = { [WEATHER.SUNNY]: 'Sunny', [WEATHER.CLOUDY]: 'Cloudy', [WEATHER.LIGHT_RAIN]: 'Light rain', [WEATHER.RAINY]: 'Rainy', [WEATHER.HEAVY_RAIN]: 'Heavy rain', [WEATHER.THUNDER]: 'Rain with thunder', [WEATHER.COLD]: 'Cold' };
 
 export const MOOD = { LOVED: 'loved', HAPPY: 'happy', CALM: 'calm', TIRED: 'tired', SAD: 'sad', ANGRY: 'angry' };
 export const MOOD_LABEL = { [MOOD.LOVED]: 'Loved', [MOOD.HAPPY]: 'Happy', [MOOD.CALM]: 'Calm', [MOOD.TIRED]: 'Tired', [MOOD.SAD]: 'Sad', [MOOD.ANGRY]: 'Angry' };

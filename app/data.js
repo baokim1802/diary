@@ -5,7 +5,7 @@ import { addDays, monthKey, today, yearDay, yearOf } from './dates.js';
 import { prepare } from './files.js';
 import * as lockbox from './lock.js';
 import { OPENS } from './lock.js';
-import { addressBook, addressesIn, hasPlace, placesOf } from './places.js';
+import { addressBook, addressesOn, hasPlace, isSamePlace, placesOf } from './places.js';
 import { kept } from './boxes.js';
 import * as store from './store.js';
 import { HTTP, createClient, isOffline } from './supa.js';
@@ -33,8 +33,8 @@ export const pages = new Map(); // id -> { id, version, ...page }. New Year page
 const sealed = new Map(); // id -> { id, version, sealed, originId }: New Year pages as they are while closed
 let secretKey = null; // the key of the New Year pages, only while they are open
 export const newYear = new Map(); // id -> { id, version, ...page }, empty while they are closed
-// words: [{ word, heard }], places: [{ name, lat, lon, isExact }], addresses: [{ name, address }], or null until the first ones are saved, newYear: its key, locked with the secret word
-export let settings = { words: [], places: [], addresses: null, helperKey: '', newYear: null };
+// words: [{ word, heard }], places: [{ name, lat, lon, isExact }], addresses: [{ name, address }] for older pages without their own, visited: [{ name, address, lat, lon }], the spots where you pressed Use my location, newYear: its key, locked with the secret word
+export let settings = { words: [], places: [], addresses: [], visited: [], helperKey: '', newYear: null };
 let settingsVersion = 0; // 0 while nothing is saved yet
 let recent = []; // the id of the page you read last in each month, the newest first. Only on this device
 export let isOnline = true;
@@ -210,10 +210,10 @@ export async function savePage(page, version) {
 }
 
 /**
- * Changes the same thing on several pages, such as { title }. `tell` gets the number of pages that are done.
+ * Changes several pages. `changeOf` gives what is new on a page, such as { title }. `tell` gets the number of pages that are done.
  * Returns { done, problem }: `problem` is the error that stopped it. A page that was changed on another device a moment ago stays as it is.
  */
-export async function changePages(list, change, tell = () => {}) {
+export async function changePages(list, changeOf, tell = () => {}) {
   const waiting = [...list];
   let done = 0;
   let problem = null;
@@ -221,7 +221,7 @@ export async function changePages(list, change, tell = () => {}) {
     while (waiting.length && !problem) {
       const page = waiting.shift();
       try {
-        await savePage({ ...page, ...change }, page.version);
+        await savePage({ ...page, ...changeOf(page) }, page.version);
         tell(++done);
       } catch (err) {
         if (!(err instanceof ChangedElsewhere)) problem = err;
@@ -386,14 +386,31 @@ export const inYear = (year) => dated().filter((page) => page.date.startsWith(ye
 
 /** The places you wrote from, the ones with most pages first. */
 export const places = () => placesOf(dated(), settings.places);
-/** Where the last page up to this day was written, or an empty text. With several pages on one day it is the one you had open last. */
-export function lastPlace(day) {
-  const before = past().filter((page) => page.date <= day && hasPlace(page));
-  return lastRead(before.filter((page) => page.date === before.at(-1).date))?.title ?? '';
+/** The last page with a place up to this day, except the page with this id. With several pages on one day it is the one you had open last. */
+function lastWithPlace(day, exceptId) {
+  const before = past().filter((page) => page.date <= day && hasPlace(page) && page.id !== exceptId);
+  return lastRead(before.filter((page) => page.date === before.at(-1).date));
 }
-/** The address of each place. Until the first ones are saved, they are the ones on your pages. */
-export const addresses = () => settings.addresses ?? addressesIn(dated());
+/** Where the last page up to this day was written, or an empty text. */
+export const lastPlace = (day) => lastWithPlace(day)?.title ?? '';
+/** The addresses that older pages without their own show, one for each place. */
+export const addresses = () => settings.addresses ?? []; // settings from before there were addresses have null here
 export const book = () => addressBook(addresses());
+/** The addresses you used at a place, the most used first. The page with this id does not count. */
+export const addressesAt = (name, exceptId) => addressesOn(dated().filter((page) => page.id !== exceptId && hasPlace(page) && isSamePlace(page.title, name)), book().ofPage);
+/** The address that a page probably has: the one of the last page before it when that is at the same place, or else the one you used most there. */
+export function usualAddress(name, day, exceptId) {
+  const { ofPage, ofPlace } = book();
+  const last = lastWithPlace(day, exceptId);
+  const before = last && isSamePlace(last.title, name) ? ofPage(last) : '';
+  return before || (addressesAt(name, exceptId)[0]?.address ?? ofPlace(name));
+}
+/** The spots where you have been: { name, address, lat, lon }. An exact spot from before each address had its own has no address. */
+export function visited() {
+  const all = places();
+  return [...settings.visited.filter((spot) => all.some(({ name }) => isSamePlace(name, spot.name))),
+    ...all.filter(({ spot }) => spot?.isExact).map(({ name, spot }) => ({ name, address: '', lat: spot.lat, lon: spot.lon }))];
+}
 
 /** Pages from this day in other years, newest first. Without any, the ones from the days around it. */
 export function onThisDay(day) {

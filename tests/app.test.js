@@ -8,7 +8,7 @@ import { OPENS, changeCode, createVault, lock, lockForDevice, lockWithWord, make
 import { backupNames, backupText, placeFiles, readFolder } from '../app/notes.js';
 import { readName } from '../app/old-names.js';
 import { esc } from '../app/parts.js';
-import { WORLD, addressBook, addressesIn, citiesLike, citiesNamed, groupPins, hasPlace, inheritAddress, inheritSpot, isRough, placeNear, placesOf, readAddress, readCities, realFirst, toMap, toSpot, withAddress, withHere, withSpot } from '../app/places.js';
+import { WORLD, aboutAddresses, addressBook, addressesOn, citiesLike, citiesNamed, groupPins, hasPlace, inheritSpot, isRough, placesOf, readAddress, readCities, realFirst, spotNear, toMap, toSpot, withAddress, withSpot } from '../app/places.js';
 import { FILE_TYPE, WEATHER, emptyPage } from '../app/rules.js';
 import { fileMark, find, fromWriting, snippet, toHtml, toWriting } from '../app/text.js';
 import { createZip } from '../app/zip.js';
@@ -235,15 +235,16 @@ test('a new name keeps the spot', () => {
 });
 
 test('knows the place where you are', () => {
-  const home = { lat: 34.0556, lon: -117.1825, isExact: true };
-  const places = [{ name: 'Redlands', spot: { lat: 34.0557, lon: -117.1825 } }, { name: 'Nhà', spot: home }, { name: 'Cafe', spot: { lat: 34.0556, lon: -117.1812, isExact: true } }, { name: 'Máy bay', spot: null }];
-  const at = (lat, lon, accuracy = 20) => placeNear(places, { lat, lon, accuracy })?.name ?? null;
+  const home = { lat: 34.0556, lon: -117.1825 };
+  const visited = [{ name: 'Nhà', address: '', ...home }, { name: 'Cafe', address: '1 Main St', lat: 34.0556, lon: -117.1812 }, { name: 'Cafe', address: '2 Pine St', lat: 34.07, lon: -117.1812 }];
+  const at = (lat, lon, accuracy = 20) => spotNear(visited, { lat, lon, accuracy })?.name ?? null;
   assert.equal(at(34.0556, -117.1825), 'Nhà');
   assert.equal(at(34.0565, -117.1825), 'Nhà'); // about 100 meters north
   assert.equal(at(34.0556, -117.1815), 'Cafe'); // the closer one of two
   assert.equal(at(34.0576, -117.1825), null); // about 220 meters
   assert.equal(at(34.0576, -117.1825, 240), 'Nhà');
-  assert.equal(placeNear([], { ...home, accuracy: 5 }), null);
+  assert.equal(spotNear(visited, { lat: 34.07, lon: -117.1812, accuracy: 20 }).address, '2 Pine St'); // the same place at another address
+  assert.equal(spotNear([], { ...home, accuracy: 5 }), null);
   assert.ok(isRough({ accuracy: 2000 }) && !isRough({ accuracy: 30 }));
 });
 
@@ -254,12 +255,9 @@ test('reads an address from OpenStreetMap', () => {
   assert.equal(readAddress({ error: 'Unable to geocode' }), '');
 });
 
-test('keeps the spot where you were, but never moves one that is exact', () => {
+test('an exact spot stays exact under a new name, and not when you move it', () => {
   const [here, there] = [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }];
   const exact = [{ name: 'Nhà', ...here, isExact: true }];
-  assert.deepEqual(withHere([], 'Nhà', here), exact);
-  assert.deepEqual(withHere([{ name: 'nhà', ...there }], 'Nhà', here), exact); // the middle of a city makes room
-  assert.equal(withHere(exact, 'nhà', there), exact);
   assert.deepEqual(inheritSpot(exact, ['Nhà'], 'Home'), [...exact, { name: 'Home', ...here, isExact: true }]);
   assert.deepEqual(withSpot(exact, 'Nhà', there), [{ name: 'Nhà', ...there }]); // moved by hand
 });
@@ -267,11 +265,11 @@ test('keeps the spot where you were, but never moves one that is exact', () => {
 test('places that are on the map come first, and the ones without an address last', () => {
   const place = (name, spot = null) => ({ name, spot });
   const list = [place('máy bay'), place('Redlands', {}), place('Nhà'), place('Chino', {}), place('Physics class')];
-  assert.deepEqual(realFirst(list, addressBook([{ name: 'nhà', address: '1 Main St' }]).ofPlace).map(({ name }) => name), ['Redlands', 'Chino', 'Nhà', 'máy bay', 'Physics class']);
-  assert.deepEqual(realFirst([], () => ''), []);
+  assert.deepEqual(realFirst(list, ({ name }) => name === 'Nhà').map(({ name }) => name), ['Redlands', 'Chino', 'Nhà', 'máy bay', 'Physics class']);
+  assert.deepEqual(realFirst([], () => false), []);
 });
 
-test('a page shows its own address, or the one of its place', () => {
+test('a page shows its own address, and an older one without it the address of its place', () => {
   const { ofPlace, ofPage } = addressBook([{ name: 'Đà Lạt', address: '1 Trần Phú' }]);
   assert.equal(ofPlace(' đà  lạt '), '1 Trần Phú');
   assert.equal(ofPlace('Da Lat'), '');
@@ -283,15 +281,22 @@ test('a page shows its own address, or the one of its place', () => {
 });
 
 test('the addresses of places', () => {
-  const pages = [written('Nhà'), written('Nhà', { address: 'first' }), written('nhà', { address: 'second' }), written('x'.repeat(31), { address: 'a sentence' }), written('', { address: 'no place' })];
-  const first = addressesIn(pages);
+  const first = withAddress([], ' Nhà ', 'first');
   assert.deepEqual(first, [{ name: 'Nhà', address: 'first' }]);
   assert.deepEqual(withAddress(first, 'NHÀ', 'new'), [{ name: 'NHÀ', address: 'new' }]);
   assert.deepEqual(withAddress(first, 'nhà', ''), []);
-  assert.deepEqual(inheritAddress(first, ['x', 'nhà'], 'Home'), [...first, { name: 'Home', address: 'first' }]);
-  const both = [...first, { name: 'Home', address: 'other' }];
-  assert.equal(inheritAddress(both, ['nhà'], 'Home'), both);
-  assert.equal(inheritAddress(first, ['x'], 'Home'), first);
+});
+
+test('the addresses you used at a place, the most used first', () => {
+  const on = (date, address = '') => ({ ...written('San Diego', { address }), date });
+  const { ofPage } = addressBook([{ name: 'San Diego', address: 'old' }]);
+  const pages = [on('2026-01-01', 'hotel'), on('2026-01-02', 'beach'), on('2026-01-03', 'hotel'), on('2026-01-04', 'park')];
+  const names = (list, of = (page) => page.address) => addressesOn(list, of).map(({ address, pages: { length } }) => [address, length]);
+  assert.deepEqual(names(pages), [['hotel', 2], ['park', 1], ['beach', 1]]); // of two that are used as much, the newest
+  assert.deepEqual(names([...pages, on('2025-01-01')]), names(pages)); // a page without an address does not count
+  assert.deepEqual(names([on('2025-01-01'), on('2025-01-02')], ofPage), [['old', 2]]);
+  assert.deepEqual(names([]), []);
+  assert.deepEqual([[], pages.slice(0, 1), pages].map((list) => aboutAddresses(addressesOn(list, ofPage))), ['No address', 'hotel', '3 addresses']);
 });
 
 test('finds cities by name', () => {

@@ -3,7 +3,7 @@
 import * as data from './data.js';
 import { yearOf } from './dates.js';
 import { row } from './pages.js';
-import { MAX_ADDRESS, MAX_PLACE, WORLD, citiesLike, citiesNamed, groupPins, inheritAddress, inheritSpot, isSamePlace, readCities, realFirst, toMap, toSpot, withAddress, withSpot } from './places.js';
+import { MAX_ADDRESS, MAX_PLACE, WORLD, aboutAddresses, addressesOn, citiesLike, citiesNamed, groupPins, inheritSpot, isSamePlace, readCities, realFirst, toMap, toSpot, withAddress, withSpot } from './places.js';
 import { closeSheet, empty, esc, field, openSheet, plural, toast } from './parts.js';
 
 const MAPS = 'https://www.google.com/maps/search/?api=1&query='; // opened only when you press the link
@@ -80,10 +80,9 @@ function list() {
   const open = chosen && named(all, chosen);
   if (open) return onePlace(open);
   if (!all.length) return empty('No places yet. Write one in “Location” of a page.');
-  const { ofPlace } = data.book();
-  const shown = realFirst(together ? all.filter((place) => together.some((name) => isSamePlace(name, place.name))) : all, ofPlace);
+  const shown = realFirst(together ? all.filter((place) => together.some((name) => isSamePlace(name, place.name))) : all, (place) => addressesOf(place).length > 0);
   const [onMap, offMap] = [shown.filter((place) => place.spot), shown.filter((place) => !place.spot)];
-  const item = ({ name, pages, spot }) => `<li><input type="checkbox" name="place" value="${esc(name)}" aria-label="Choose ${esc(name)}"><button type="button" class="${spot ? 'place' : ''}" data-do="open-place" data-name="${esc(name)}">${esc(name)}<small>${esc(ofPlace(name)) || 'No address'}</small></button><small>${pages.length}</small></li>`;
+  const item = (place) => { const { name, pages, spot } = place; return `<li><input type="checkbox" name="place" value="${esc(name)}" aria-label="Choose ${esc(name)}"><button type="button" class="${spot ? 'place' : ''}" data-do="open-place" data-name="${esc(name)}">${esc(name)}<small>${esc(aboutAddresses(addressesOf(place)))}</small></button><small>${pages.length}</small></li>`; };
   return `<header><h2>${together ? 'On this spot' : plural(all.length, 'place')}</h2>${together ? '<button class="link" data-do="all-places">All places</button>' : ''}</header>
     ${all.some((place) => !place.spot) && !together ? '<button class="btn" data-do="find-places">Find places on the map</button>' : ''}
     <small>To correct a name on all of its pages, tick it. You can tick several that are the same place.</small>
@@ -92,17 +91,17 @@ function list() {
       <datalist id="place-names">${all.map(({ name }) => `<option value="${esc(name)}">`).join('')}</datalist></form>`;
 }
 
-const addressLine = (address) => (address ? `<p class="address">${esc(address)} <a href="${esc(MAPS + encodeURIComponent(address))}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a></p>` : '');
+const addressesOf = ({ pages }) => addressesOn(pages, data.book().ofPage);
+const addressLine = (name, { address, pages }) => `<li class="address">${esc(address)}<div><small>${plural(pages.length, 'page')}</small><a href="${esc(MAPS + encodeURIComponent(address))}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a><button class="link" data-do="edit-address" data-name="${esc(name)}" data-address="${esc(address)}">Change</button></div></li>`;
 
 function onePlace({ name, pages, spot }) {
   const years = [...new Set(pages.map((page) => yearOf(page.date)))].toReversed();
-  const address = data.book().ofPlace(name);
-  const others = pages.filter((page) => page.address && page.address !== address).length;
+  const addresses = addressesOf({ pages });
   return `<header><h2 class="place">${esc(name)}</h2><button class="link" data-do="all-places">All places</button></header>
     <small>${plural(pages.length, 'page')}${spot ? '' : ', not on the map yet'}</small>
     <div class="row"><button class="btn" data-do="choose-spot" data-name="${esc(name)}">${spot ? 'Move it' : 'Put it on the map'}</button>${spot ? `<button class="link" data-do="remove-spot" data-name="${esc(name)}">Take it off the map</button>` : ''}</div>
-    <section><h3>Address</h3>${addressLine(address) || '<p class="address">No address yet.</p>'}${others ? `<small>${plural(others, 'page')} with another address</small>` : ''}
-      <div class="row"><button class="btn" data-do="edit-address" data-name="${esc(name)}">${address ? 'Change the address' : 'Add an address'}</button></div></section>
+    <section><h3>${addresses.length > 1 ? 'Addresses' : 'Address'}</h3>${addresses.length ? `<ul class="addresses">${addresses.map((one) => addressLine(name, one)).join('')}</ul>`
+      : `<p class="address">No address yet.</p><div class="row"><button class="btn" data-do="edit-address" data-name="${esc(name)}" data-address="">Add an address</button></div>`}</section>
     ${years.map((year, i) => { const here = pages.filter((page) => yearOf(page.date) === year).toReversed(); return `<details ${i ? '' : 'open'}><summary>${year}<small>${here.length}</small></summary><div class="rows">${here.map((page) => row(page, { full: true })).join('')}</div></details>`; }).join('')}`;
 }
 
@@ -232,7 +231,8 @@ function listen(el) {
 // ---------- where a place is ----------
 
 async function saveSpot(name, spot) {
-  await data.saveSettings({ places: withSpot(data.settings.places, name, spot) });
+  const { places: spots, visited } = data.settings;
+  await data.saveSettings({ places: withSpot(spots, name, spot), ...(!spot && { visited: visited.filter((one) => !isSamePlace(one.name, name)) }) });
   picking = null;
   closeSheet();
   if (spot) openPlace(name); else draw();
@@ -241,10 +241,12 @@ async function saveSpot(name, spot) {
 
 /** The pages that get a new name. A page that has exactly this name already is left out. */
 export const pagesToRename = (names, to) => places().filter((place) => names.some((name) => isSamePlace(name, place.name))).flatMap((place) => place.pages).filter((page) => page.title !== to);
-/** The new name takes the spot and the address of an old one when it has none. */
-export async function keepSpot(names, to) {
-  const next = { places: inheritSpot(data.settings.places, names, to), addresses: inheritAddress(data.addresses(), names, to) };
-  if (next.places !== data.settings.places || next.addresses !== data.settings.addresses) await data.saveSettings(next);
+/** The new name takes the spot of an old one on the map when it has none, and all spots where you were. */
+export async function renameSpots(names, to) {
+  const { places: spots, visited } = data.settings;
+  const isOld = (spot) => names.some((name) => isSamePlace(name, spot.name));
+  const places = inheritSpot(spots, names, to);
+  if (places !== spots || visited.some(isOld)) await data.saveSettings({ places, visited: visited.map((spot) => (isOld(spot) ? { ...spot, name: to } : spot)) });
   chosen = null;
   together = null;
 }
@@ -271,29 +273,45 @@ export function showCities(typed) {
   $('.cities').innerHTML = citiesLike(cities, typed, MAX_CITIES).map((city) => `<button class="chip" data-do="use-city" data-name="${esc(name)}" data-lat="${city.lat}" data-lon="${city.lon}">${esc(city.label)}</button>`).join('') || '<small>No city with this name. Try another name, or press the spot on the map.</small>';
 }
 
-// ---------- the address of a place ----------
+// ---------- the addresses of a place ----------
 
-function addressSheet(name) {
-  const address = data.book().ofPlace(name);
-  openSheet(`The address of ${name}`, `<p>All pages from ${esc(name)} show it, except the ones with another address.</p>
-    <form data-form="place-address" data-name="${esc(name)}">${field('Address', 'place-address', { value: address, required: true, attrs: `maxlength="${MAX_ADDRESS}" autocomplete="off"` })}<footer>${address ? `<button type="button" class="btn" data-do="remove-address" data-name="${esc(name)}">Remove it</button>` : ''}<button class="btn primary">Save</button></footer></form>`);
+/** The pages of a place that have this address themselves, and the older ones that only show it. */
+function pagesWith(name, address) {
+  const all = named(places(), name)?.pages ?? [];
+  return { own: address ? all.filter((page) => page.address === address) : [], older: data.book().ofPlace(name) === address ? all.filter((page) => !page.address) : [] };
 }
-/** Pages that have the old address of the place as their own let go of it first, so they show the new one too. */
-async function followAddress(name, old) {
+function addressSheet(name, address) {
+  const { own, older } = pagesWith(name, address);
+  const about = !address ? `All pages from ${name} will show it.`
+    : own.length && older.length ? `${plural(own.length, 'page')} from ${name} ${own.length === 1 ? 'has' : 'have'} this address. ${plural(older.length, 'older page')} without an address ${older.length === 1 ? 'shows' : 'show'} it too.`
+      : `It changes on ${plural(own.length + older.length, 'page')} from ${name}.`;
+  const button = (action, label) => `<button type="button" class="btn" data-do="${action}" data-name="${esc(name)}" data-address="${esc(address)}">${label}</button>`;
+  openSheet(address ? 'Change the address' : `The address of ${name}`, `<p>${esc(about)}</p>
+    <form data-form="place-address" data-name="${esc(name)}" data-address="${esc(address)}">${field('Address', 'place-address', { value: address, required: true, attrs: `maxlength="${MAX_ADDRESS}" autocomplete="off"` })}<footer>${address ? button('remove-address', own.length && older.length ? 'Remove from all' : 'Remove it') : ''}${own.length && older.length ? button('remove-older', `Remove from the older ${older.length === 1 ? 'page' : 'pages'}`) : ''}<button class="btn primary">Save</button></footer></form>`);
+}
+/** Gives the address `to` to everything at a place that has the address `from`. An empty one removes it. */
+async function saveAddress(name, from, to) {
+  if (to === from) return closeSheet();
+  const { own } = pagesWith(name, from);
   const drafts = new Set(await data.draftIds());
-  const same = (named(places(), name)?.pages ?? []).filter((page) => page.address === old && !drafts.has(page.id));
-  if (!same.length) return;
-  if (!data.settings.addresses) await data.saveSettings({ addresses: data.addresses() }); // until now the address was only on these pages
-  const { problem } = await data.changePages(same, { address: '' });
+  const list = own.filter((page) => !drafts.has(page.id));
+  const { done, problem } = await data.changePages(list, () => ({ address: to }));
   if (problem) throw problem;
-}
-async function saveAddress(name, address) {
-  const old = data.book().ofPlace(name);
-  if (address && old && address !== old) await followAddress(name, old);
-  await data.saveSettings({ addresses: withAddress(data.addresses(), name, address) });
+  const isShared = data.book().ofPlace(name) === from; // the older pages show it
+  const isHere = (spot) => isSamePlace(spot.name, name) && spot.address === from;
+  const { visited } = data.settings;
+  if (isShared || visited.some(isHere)) await data.saveSettings({ ...(isShared && { addresses: withAddress(data.addresses(), name, to) }), visited: visited.map((spot) => (isHere(spot) ? { ...spot, address: to } : spot)) });
   closeSheet();
   draw();
-  toast(address ? `The address of ${name} is saved.` : `${name} has no address any more.`);
+  const left = own.length - done;
+  if (left) throw new Error(`${plural(left, 'page')} still ${left === 1 ? 'has' : 'have'} the old address, because of text that is not saved yet or a change on another device.`);
+  toast(to ? 'The address is saved.' : 'The address is removed.');
+}
+async function removeOlder(name) {
+  await data.saveSettings({ addresses: withAddress(data.addresses(), name, '') });
+  closeSheet();
+  draw();
+  toast('Only the pages with this address of their own still show it.');
 }
 
 // ---------- what buttons do ----------
@@ -318,8 +336,9 @@ export const actions = {
   'choose-spot': ({ name }) => spotSheet(name),
   'use-city': ({ name, lat, lon }) => saveSpot(name, { lat: Number(lat), lon: Number(lon) }),
   'remove-spot': ({ name }) => saveSpot(name, null),
-  'edit-address': ({ name }) => addressSheet(name),
-  'remove-address': ({ name }) => saveAddress(name, ''),
+  'edit-address': ({ name, address }) => addressSheet(name, address),
+  'remove-address': ({ name, address }) => saveAddress(name, address, ''),
+  'remove-older': ({ name }) => removeOlder(name),
   'pick-spot'({ name }) { picking = name; closeSheet(); drawMap(); box().scrollIntoView({ block: 'nearest' }); },
   'stop-picking'() { picking = null; drawMap(); },
 };
@@ -334,6 +353,6 @@ export const forms = {
   async 'place-address'(values, form) {
     const address = values.get('place-address').normalize('NFC').trim();
     if (!address) throw new Error('Write the address first.');
-    await saveAddress(form.dataset.name, address);
+    await saveAddress(form.dataset.name, form.dataset.address, address);
   },
 };

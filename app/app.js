@@ -8,7 +8,7 @@ import { makeCode, showCode } from './lock.js';
 import { chooseLook, lookSettings, settingsPart, showScene } from './looks.js';
 import * as map from './map.js';
 import * as pages from './pages.js';
-import { hasPlace, isRough, isSamePlace, placeNear, tidy, withAddress, withHere } from './places.js';
+import { hasPlace, isRough, isSamePlace, spotNear, tidy, withSpot } from './places.js';
 import { CALENDAR, TITLE, VIEW, emptyPage, isSecret, isSound } from './rules.js';
 import { setupLink } from './sign-in.js';
 import { HTTP, isOffline } from './supa.js';
@@ -16,6 +16,7 @@ import { ask, closeSheet, esc, field, hideToast, openSheet, plural, toast } from
 import { fromWriting, toWriting } from './text.js';
 import { VIEW as TODO } from './todo-rules.js';
 import * as todos from './todo-ui.js';
+import { followKeyboard, isTyping } from './typing.js';
 import { calendarSwitch, diaryTitle } from './ui.js';
 import * as where from './where.js';
 
@@ -47,7 +48,7 @@ const chosenView = () => (localStorage.getItem(VIEW_KEY) === VIEW.FULL ? VIEW.FU
 const chosenCalendar = () => (localStorage.getItem(CALENDAR_KEY) === CALENDAR.TODO ? CALENDAR.TODO : CALENDAR.DIARY);
 const go = (path) => { if (location.hash === `#/${path}`) show(); else location.hash = `#/${path}`; };
 
-// The page that is being written: { page, version, beforeFix, usual, here }. `usual` is the place that the app filled in by itself, and `here` is your position after you pressed Use my location.
+// The page that is being written: { page, version, beforeFix, usual, usualAddress, here }. `usual` and `usualAddress` are the place and the address that the app filled in by itself, and `here` is your position after you pressed Use my location.
 let writing = null;
 
 // The screens where you open a page, with their names for the < beside its date. It brings you back to the last one.
@@ -276,26 +277,30 @@ function readForm() {
     date: values.get('date') || null, title: values.get('title').trim(), mood: values.get('mood'),
     text: fromWriting(values.get('text').normalize('NFC'), writing.page.files).trim(),
   });
-  // The address of the place is not kept a second time, so the page follows when you correct it in the Map.
-  if (hasPlace(writing.page) && writing.page.address === data.book().ofPlace(writing.page.title)) writing.page.address = '';
 }
 const typedAddress = () => $('#f-address').value.normalize('NFC').trim();
-let placeBefore = ''; // the title before the last change
-/** Puts the address of the place in the form when the title changes. An address that you typed yourself stays, except when you chose the place from the list. */
-function followPlace(isChosen) {
+/**
+ * Puts the address that fits the place in the form when the place changes. An address that you typed or chose yourself stays.
+ * `known` is the address when it is sure. At a new spot no old address is right, so the field stays empty.
+ */
+function followPlace(known = '') {
   if (!$('#f-address')) return; // a New Year page has no address
-  const { ofPlace } = data.book();
-  const title = $('#f-title').value.trim();
-  const known = ofPlace(title);
-  if (typedAddress() === ofPlace(placeBefore) || (isChosen && known)) $('#f-address').value = known;
-  placeBefore = title;
+  if (typedAddress() === writing.usualAddress) {
+    writing.usualAddress = known || (writing.here ? '' : data.usualAddress($('#f-title').value, $('#f-date').value || today(), writing.page.id));
+    $('#f-address').value = writing.usualAddress;
+  }
   noteAddress();
 }
-const noteAddress = () => { $('#address-note').textContent = pages.addressNote(writing.page, $('#f-title').value.trim(), typedAddress()); };
+/** Shows what belongs to the address: a note below it, and the button for the list when there is one. */
+function noteAddress() {
+  const title = $('#f-title').value;
+  $('#address-note').textContent = pages.addressNote(title, typedAddress());
+  $(`[data-for=${where.FIELD.ADDRESS}]`).hidden = !data.addressesAt(title).length;
+}
 /** Puts a place in the form, with its address. */
-function putPlace(name) {
+function putPlace(name, address) {
   $('#f-title').value = name;
-  followPlace(true);
+  followPlace(address);
 }
 const noteWhere = (text) => { $('#where-note').textContent = text; };
 /**
@@ -312,20 +317,19 @@ async function findWhere(isAsked) {
     return;
   }
   if (!isAsked && !isUsual) return;
-  const near = placeNear(data.places(), here);
-  const isExact = (name) => data.settings.places.some((spot) => spot.isExact && isSamePlace(spot.name, name));
-  if (near) putPlace(near.name);
-  // You choose the name of a new spot yourself. The last place also goes when it is known exactly, because you are not there.
-  else if (isUsual && (isAsked || isExact(writing.usual))) putPlace('');
+  const visited = data.visited();
+  const near = spotNear(visited, here);
+  if (isAsked) writing.here = near ? null : { lat: here.lat, lon: here.lon };
+  if (near) putPlace(near.name, near.address);
+  // You choose the name of a new spot yourself. The last place also goes when its spot is known, because you are not there.
+  else if (isUsual && (isAsked || visited.some(({ name }) => isSamePlace(name, writing.usual)))) putPlace('');
+  else if (isAsked) followPlace();
   if (!isAsked) {
     if (near) writing.usual = near.name;
     return;
   }
-  const name = $('#f-title').value.trim();
-  const isElsewhere = !near && isExact(name);
-  writing.here = near || isElsewhere ? null : { lat: here.lat, lon: here.lon };
   changed();
-  const found = near ? `You are at ${near.name}.` : isElsewhere ? `The diary knows another spot for ${name}. To give it this one, take ${name} off the map in Map first.`
+  const found = near ? `You are at ${near.name}.`
     : 'This is a new spot. Choose the location or type a new one. After you save, the diary knows it when you are here again.';
   noteWhere(found);
   if (!typedAddress()) await fillAddress(here, found);
@@ -342,17 +346,18 @@ async function fillAddress(here, note) {
   noteWhere(`${note} The address is from © OpenStreetMap: check it, and correct it if it is wrong.`);
   changed();
 }
-/** Keeps with the place what is new: the first address that you write for it, and where it is. */
-async function keepPlace({ page, here }) {
-  if (isSecret(page)) return;
-  const isNew = page.address && hasPlace(page) && !data.book().ofPlace(page.title);
-  const addresses = isNew ? withAddress(data.addresses(), page.title, page.address) : data.addresses();
-  const places = here && hasPlace(page) ? withHere(data.settings.places, tidy(page.title), here) : data.settings.places;
-  if (addresses !== data.settings.addresses || places !== data.settings.places) await data.saveSettings({ addresses, places });
-  if (isNew) page.address = '';
+/** Keeps the new spot where you are, with the place and the address of the page. A place that is not on the map yet gets its flower there. */
+async function keepSpot(now) {
+  const { page, here } = now;
+  if (!here || !hasPlace(page)) return;
+  const name = tidy(page.title);
+  const { places, visited } = data.settings;
+  const isOnMap = places.some((spot) => isSamePlace(spot.name, name));
+  await data.saveSettings({ visited: [...visited, { name, address: page.address, ...here }], places: isOnMap ? places : withSpot(places, name, here) });
+  now.here = null; // it is kept, also when saving the page fails and you try again
 }
 /** True when you wrote nothing yourself. */
-const isEmpty = ({ page, usual }) => !page.text && (!page.title || page.title === usual) && !page.address && !page.files.length;
+const isEmpty = ({ page, usual, usualAddress }) => !page.text && (!page.title || page.title === usual) && (!page.address || page.address === usualAddress) && !page.files.length;
 
 async function startWriting(id, params) {
   const year = Number(params.get('new-year')) || null;
@@ -364,18 +369,20 @@ async function startWriting(id, params) {
     const asked = params.get('date');
     const day = isDay(asked) ? asked : today();
     const usual = year ? '' : data.lastPlace(day);
-    const page = { id: crypto.randomUUID(), ...emptyPage(day), title: usual, year };
-    writing = { page, version: 0, usual };
+    const usualAddress = usual && data.usualAddress(usual, day);
+    const page = { id: crypto.randomUUID(), ...emptyPage(day), title: usual, address: usualAddress, year };
+    writing = { page, version: 0, usual, usualAddress };
     history.replaceState(null, '', `#/${PLACE.WRITE}/${page.id}`);
   } else if (writing?.page.id !== id) {
     const saved = data.pageOf(id);
     const draft = await data.getDraft(id);
     if (!draft && !saved) { go(PLACE.HOME); return false; }
     writing = draft ?? { page: structuredClone(saved), version: saved.version };
+    if (!writing.page.address) writing.usualAddress ??= data.book().ofPage(writing.page); // so it follows when you change the place
     if (draft) toast('This is the text you did not save yet.');
   }
   main().innerHTML = pages.write(writing);
-  placeBefore = writing.page.title;
+  if ($('#f-address')) noteAddress(); // a New Year page has no address
   grow();
   if (!id) {
     $('textarea').focus();
@@ -385,8 +392,9 @@ async function startWriting(id, params) {
   return true;
 }
 
-/** The text box is as high as its text, so the whole page scrolls and not a small box in it. */
+/** The text box is as high as its text, so the whole page scrolls and not a small box in it. While you type on a phone, the box fills the screen instead. */
 function grow() {
+  if (isTyping()) return;
   const box = $('textarea');
   const at = main().scrollTop;
   box.style.height = 'auto';
@@ -430,7 +438,7 @@ async function save() {
   if (isEmpty(writing)) throw new Error('Write something first.');
   const gone = (data.pageOf(page.id)?.files ?? []).filter((old) => !page.files.some((f) => f.id === old.id));
   await data.sendFiles(newFiles(page));
-  await keepPlace(writing);
+  await keepSpot(writing);
   let saved;
   try {
     saved = await data.savePage(page, version);
@@ -530,8 +538,10 @@ async function renamePlaces(names, to) {
   busy = true;
   let result;
   try {
-    await map.keepSpot(names, to); // first, so no page is without its address when the change stops halfway
-    result = await data.changePages(list, { title: to }, (done) => progress(`${done} of ${plural(list.length, 'page')}`));
+    const { ofPage } = data.book();
+    await map.renameSpots(names, to);
+    // Each page takes along the address it shows, because an old one can have it from the old name.
+    result = await data.changePages(list, (page) => ({ title: to, address: ofPage(page) }), (done) => progress(`${done} of ${plural(list.length, 'page')}`));
   } finally {
     busy = false;
     closeSheet();
@@ -612,10 +622,16 @@ const actions = {
     showFiles();
     changed();
   },
-  'toggle-places'() { if (where.isOpen()) where.closeList(); else where.openList(); },
+  'toggle-list'({ for: id }) { if (where.isOpen(id)) where.closeList(); else where.openList(id); },
   'use-place'({ name }) {
     where.closeList();
     putPlace(name);
+    changed();
+  },
+  'use-address'({ name }) {
+    where.closeList();
+    $('#f-address').value = name;
+    noteAddress();
     changed();
   },
   async 'find-me'() {
@@ -766,7 +782,7 @@ function listen() {
     const year = e.target.closest('.year:not([open]) > summary');
     if (year && isVisible($('.reading'))) { e.preventDefault(); return go(pathOf(data.lastRead(data.inYear(year.textContent)))); }
     if (button) return Promise.resolve(actions[button.dataset.do](button.dataset)).catch(problem);
-    if (e.target.matches('.combo input') && !where.isOpen()) return where.openList();
+    if (e.target.matches('.combo input') && !where.isOpen(e.target.id)) return where.openList(e.target.id);
     const pinned = e.target.closest('.pinned');
     if (pinned && matchMedia('(hover: none)').matches && pinned.querySelector('.its-address') && !pinned.matches('.open')) { e.preventDefault(); return pinned.classList.add('open'); } // the first tap shows the address
     if (!pinned) $('.pinned.open')?.classList.remove('open');
@@ -778,7 +794,7 @@ function listen() {
   document.addEventListener('pointermove', (e) => { if (sizing) changeSize(e); });
   document.addEventListener('pointerup', () => { if (sizing) stopSizing(true).catch(problem); });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.combo')) where.closeList(); });
-  document.addEventListener('focusin', (e) => { if (!e.target.closest('.combo')) where.closeList(); });
+  document.addEventListener('focusin', (e) => { if (!e.target.closest('.combo') || (e.target.matches('.combo input') && !where.isOpen(e.target.id))) where.closeList(); });
   document.addEventListener('keydown', (e) => { if (e.target.matches('.combo input')) where.press(e); });
   document.addEventListener('pointercancel', () => { if (sizing) stopSizing(false).catch(problem); });
   document.addEventListener('submit', async (e) => {
@@ -794,8 +810,8 @@ function listen() {
     if (e.target.closest('.ask-for')) { clearTimeout(searchTimer); searchTimer = setTimeout(searchNow, SEARCH_MS); }
     if (e.target.id === 'f-city') map.showCities(e.target.value);
     if (!e.target.closest('.writing') || e.target.type === 'file') return;
-    if (e.target.id === 'f-title') { followPlace(false); if (!isSecret(writing.page)) where.openList(e.target.value); }
-    if (e.target.id === 'f-address') noteAddress();
+    if (e.target.id === 'f-title') { followPlace(); if (!isSecret(writing.page)) where.openList(e.target.id, e.target.value); }
+    if (e.target.id === 'f-address') { noteAddress(); where.openList(e.target.id, e.target.value); }
     if (e.target.matches('textarea')) grow();
     if (e.target.type === 'checkbox') document.getElementsByName(e.target.name).forEach((other) => { if (other !== e.target) other.checked = false; });
     changed();
@@ -815,6 +831,7 @@ function listen() {
   window.addEventListener('hashchange', () => show().catch(problem));
   window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
   window.addEventListener('resize', refit);
+  followKeyboard(grow);
   document.fonts.addEventListener('loadingdone', refit); // the letters of another font have another size
   let last = Date.now();
   document.addEventListener('visibilitychange', () => {

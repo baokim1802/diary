@@ -1,4 +1,4 @@
-// Places: which pages belong to a place, its address, where it is in the world, and how the map is drawn on a flat screen.
+// Places: which pages belong to a place, the addresses you used there, where it is in the world, and how the map is drawn on a flat screen.
 import { isSecret } from './rules.js';
 import { plain } from './text.js';
 
@@ -26,9 +26,9 @@ export function placesOf(pages, spots) {
 }
 
 /** The same places in another order: first the ones on the map, then the ones that have only an address, and last the ones with neither. */
-export function realFirst(places, addressOf) {
+export function realFirst(places, hasAddress) {
   const offMap = places.filter((place) => !place.spot);
-  return [...places.filter((place) => place.spot), ...offMap.filter(({ name }) => addressOf(name)), ...offMap.filter(({ name }) => !addressOf(name))];
+  return [...places.filter((place) => place.spot), ...offMap.filter(hasAddress), ...offMap.filter((place) => !hasAddress(place))];
 }
 
 /** The spots with a new one for this name. Without a `spot` the place leaves the map. `isExact` marks a spot where your device was, and not one you chose on the map. */
@@ -52,13 +52,11 @@ function metersBetween(a, b) {
   const [latA, latB, lon] = [a.lat, b.lat, b.lon - a.lon].map((degrees) => (degrees * Math.PI) / 180);
   return 2 * EARTH * Math.asin(Math.sqrt(Math.sin((latB - latA) / 2) ** 2 + Math.cos(latA) * Math.cos(latB) * Math.sin(lon / 2) ** 2));
 }
-/** The place where you are, or null. Only exact spots count: the spot of a city is its middle. */
-export function placeNear(places, here) {
-  const [first] = places.filter((place) => place.spot?.isExact).map((place) => ({ place, far: metersBetween(place.spot, here) })).sort((a, b) => a.far - b.far);
-  return first && first.far <= Math.max(NEAR, here.accuracy) ? first.place : null;
+/** The one of these spots where you are, or null. `visited` are { name, address, lat, lon }: a place can have several, one for each address. */
+export function spotNear(visited, here) {
+  const [first] = visited.map((spot) => ({ spot, far: metersBetween(spot, here) })).sort((a, b) => a.far - b.far);
+  return first && first.far <= Math.max(NEAR, here.accuracy) ? first.spot : null;
 }
-/** The spots after you said that this place is where you are. An exact spot that is there already stays. */
-export const withHere = (spots, name, here) => (spots.some((spot) => spot.isExact && isSamePlace(spot.name, name)) ? spots : withSpot(spots, name, { ...here, isExact: true }));
 
 /** One line with the address from an answer of OpenStreetMap, or an empty text when it has none. */
 export function readAddress({ address = {} }) {
@@ -69,13 +67,7 @@ export function readAddress({ address = {} }) {
 
 // ---------- addresses ----------
 
-/** The first address that was written for each place, from pages with the oldest first. */
-export function addressesIn(pages) {
-  const first = new Map();
-  for (const page of pages) if (page.address && hasPlace(page) && !first.has(keyOf(page.title))) first.set(keyOf(page.title), { name: tidy(page.title), address: page.address });
-  return [...first.values()];
-}
-/** Looks up addresses in a list of { name, address }. A page shows its own address, or else the one of its place. */
+/** Looks up addresses in a list of { name, address }. A page shows its own address. An older page without one shows the address of its place. */
 export function addressBook(addresses) {
   const known = new Map(addresses.map(({ name, address }) => [keyOf(name), address]));
   const ofPlace = (name) => known.get(keyOf(name)) ?? '';
@@ -83,12 +75,14 @@ export function addressBook(addresses) {
 }
 /** The addresses with a new one for this name. An empty `address` removes it. */
 export const withAddress = (addresses, name, address) => [...addresses.filter((one) => !isSamePlace(one.name, name)), ...(address ? [{ name: tidy(name), address }] : [])];
-/** The addresses after pages got the name `to`. When it has none, it takes the first one of the old names. */
-export function inheritAddress(addresses, from, to) {
-  const { ofPlace } = addressBook(addresses);
-  const old = from.map(ofPlace).find(Boolean);
-  return old && !ofPlace(to) ? withAddress(addresses, to, old) : addresses;
+/** The addresses on some pages: { address, pages }, the most used first. Of two that are used as much, the one you used last is first. */
+export function addressesOn(pages, ofPage) {
+  const found = Map.groupBy(pages.filter(ofPage), ofPage);
+  const lastDay = (list) => list.reduce((day, page) => (page.date > day ? page.date : day), '');
+  return [...found].map(([address, list]) => ({ address, pages: list })).sort((a, b) => b.pages.length - a.pages.length || lastDay(b.pages).localeCompare(lastDay(a.pages)));
 }
+/** What a list of places says about the addresses of one place. */
+export const aboutAddresses = (found) => (found.length > 1 ? `${found.length} addresses` : found[0]?.address ?? 'No address');
 
 // ---------- cities ----------
 

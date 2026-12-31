@@ -301,32 +301,25 @@ export function words() {
 
 export const strip = (files) => files.map((file, i) => `<figure>${photo(file, 'tiny')}<figcaption>photo ${i + 1}</figcaption><button type="button" class="icon" data-do="remove-file" data-id="${file.id}" aria-label="Remove photo ${i + 1}">✕</button></figure>`).join('');
 
-/** Says which address the page will show, and what happens with the one you typed. */
-export function addressNote({ id }, title, typed) {
-  if (!isPlaceName(title)) return '';
-  const name = tidy(title);
-  const known = data.book().ofPlace(name);
-  if (!known && !typed) return '';
-  if (!known) {
-    const others = data.places().find((place) => isSamePlace(place.name, name))?.pages.filter((page) => page.id !== id && !page.address).length;
-    return `Kept for ${name}, so you don't have to type it again.${others ? ` ${plural(others, 'other page')} from ${name} will show it too.` : ''}`;
-  }
-  if (typed === known) return `The address of ${name}. To change it for all its pages, open ${name} in the Map.`;
-  return typed ? `Only for this page. The address of ${name} stays ${known}` : `Without an address, the page shows the one of ${name}: ${known}`;
+/** Says what a page without an address shows, when its place has an address for such pages. */
+export function addressNote(title, typed) {
+  const known = !typed && isPlaceName(title) && data.book().ofPlace(title);
+  return known ? `Without an address, the page shows this one of ${tidy(title)}: ${known}` : '';
 }
 
-/** The field for the place, with a list that opens below it. */
-const locationField = (value) => `<div class="where"><div class="field"><label for="f-title">Location</label><div class="combo"><input id="f-title" name="title" role="combobox" aria-expanded="false" aria-controls="where-list" aria-autocomplete="list" autocomplete="off" maxlength="${value.length > MAX_PLACE ? MAX_TITLE : MAX_PLACE}" value="${esc(value)}"><button type="button" data-do="toggle-places" tabindex="-1" aria-label="Show your places" title="Show your places"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button><div id="where-list" role="listbox" aria-label="Your places" hidden></div></div></div>
-  <button type="button" class="btn" data-do="find-me">Use my location</button><small id="where-note" role="status"></small></div>`;
+/** A field with a list that opens below it. `what` says what is in the list. */
+const combo = (label, name, { value, max, what }) => `<div class="field"><label for="f-${name}">${label}</label><div class="combo"><input id="f-${name}" name="${name}" role="combobox" aria-expanded="false" aria-controls="${name}-list" aria-autocomplete="list" autocomplete="off" maxlength="${max}" value="${esc(value)}"><button type="button" data-do="toggle-list" data-for="f-${name}" tabindex="-1" aria-label="Show ${what}" title="Show ${what}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button><div id="${name}-list" role="listbox" aria-label="${what}" hidden></div></div></div>`;
+/** Where you were: the place, and its address on that day. */
+const whereFields = (title, address) => `<div class="where">${combo('Location', 'title', { value: title, max: title.length > MAX_PLACE ? MAX_TITLE : MAX_PLACE, what: 'your places' })}
+  <button type="button" class="btn" data-do="find-me">Use my location</button><small id="where-note" role="status"></small>
+  ${combo('Address', 'address', { value: address, max: MAX_ADDRESS, what: 'the addresses you used here' })}<small id="address-note" role="status">${esc(addressNote(title, address))}</small></div>`;
 
 export function write({ page, version }) {
   const secret = isSecret(page);
-  const address = data.book().ofPage(page);
   const form = `<form class="${secret ? 'page ' : ''}writing" data-form="write"><header><h1>${secret ? 'New Year' : version ? 'Edit' : 'Write'}</h1><p id="saved" role="status"></p><button type="button" class="btn" data-do="discard">${version ? 'Undo changes' : 'Throw away'}</button><button class="btn primary">Save</button></header>
-    <div class="facts ${secret ? 'with-year' : ''}">${secret ? yearField(page.year) : ''}${field(secret ? 'Written on' : 'Day', 'date', { type: 'date', value: page.date ?? '', required: !secret })}${secret ? field('Title', 'title', { value: page.title, attrs: `maxlength="${MAX_TITLE}" autocomplete="off"` }) : locationField(page.title)}
-      ${secret ? '' : choice('Weather', 'weather', WEATHER_LABEL, page.weather)}${choice('Mood', 'mood', MOOD_LABEL, page.mood)}
-      ${secret ? '' : `<div>${field('Address', 'address', { value: address, attrs: `maxlength="${MAX_ADDRESS}" autocomplete="off"` })}<small id="address-note" role="status">${esc(addressNote(page, page.title, address))}</small></div>`}</div>
-    <textarea name="text" aria-label="Text" placeholder="${secret ? 'Năm mới…' : 'Hôm nay…'}">${esc(toWriting(page.text, page.files))}</textarea>
+    <div class="facts ${secret ? 'with-year' : ''}">${secret ? yearField(page.year) : ''}${field(secret ? 'Written on' : 'Day', 'date', { type: 'date', value: page.date ?? '', required: !secret })}${secret ? field('Title', 'title', { value: page.title, attrs: `maxlength="${MAX_TITLE}" autocomplete="off"` }) : whereFields(page.title, data.book().ofPage(page))}
+      ${secret ? choice('Mood', 'mood', MOOD_LABEL, page.mood) : `<div class="all-signs">${choice('Weather', 'weather', WEATHER_LABEL, page.weather)}${choice('Mood', 'mood', MOOD_LABEL, page.mood)}</div>`}</div>
+    <textarea name="text" aria-label="Text" autocomplete="off" placeholder="${secret ? 'Năm mới…' : 'Hôm nay…'}">${esc(toWriting(page.text, page.files))}</textarea>
     <div id="strip">${strip(page.files)}</div>
     <div class="tools"><label class="btn">Add photos<input type="file" id="add-files" accept="image/*,audio/mpeg" multiple hidden></label><button type="button" class="btn" data-do="fix">Fix dictation</button><button type="button" class="btn" data-do="undo-fix" hidden>Undo the fix</button><a class="link" href="#/words">My words</a></div></form>`;
   return secret ? form : `<div class="page write-page">${form}${notes(page.date ?? today())}</div>`;

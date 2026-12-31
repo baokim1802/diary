@@ -1,37 +1,51 @@
-// The Location field while you write: the list of your places, and where you are now.
+// The Location and Address fields while you write: their lists, and where you are now.
 // Your position is compared with your places on this device. It is sent only when you press Use my location and
 // the address is not known yet: then OpenStreetMap is asked for the address.
 import * as data from './data.js';
-import { isSamePlace, readAddress, tidy } from './places.js';
+import { aboutAddresses, addressesOn, isSamePlace, readAddress, tidy } from './places.js';
 import { esc } from './parts.js';
 import { find } from './text.js';
 
-const list = () => document.getElementById('where-list');
-const input = () => document.getElementById('f-title');
-const rows = () => [...list().children];
+/** The fields with a list below them, by their id. */
+export const FIELD = { PLACE: 'f-title', ADDRESS: 'f-address' };
+const inputOf = (id) => document.getElementById(id);
+const listOf = (id) => document.getElementById(inputOf(id).getAttribute('aria-controls'));
+const openField = () => Object.values(FIELD).find((id) => inputOf(id)?.getAttribute('aria-expanded') === 'true');
+const rows = () => [...listOf(openField()).children];
 const isMarked = (row) => row.getAttribute('aria-selected') === 'true';
 
-export const isOpen = () => Boolean(list()) && !list().hidden;
+export const isOpen = (id) => openField() === id;
 
-/** Opens the list with the places for what you typed, the ones you wrote from most first. A name that is not there yet comes last. */
-export function openList(typed = '') {
-  const { ofPlace } = data.book();
-  const wanted = tidy(typed);
-  const places = data.places();
-  const row = (name, about, count) => `<button type="button" role="option" aria-selected="false" tabindex="-1" data-do="use-place" data-name="${esc(name)}"><b>${esc(name)}</b><small>${count}</small><small>${esc(about)}</small></button>`;
-  const found = places.filter(({ name }) => find(`${name} ${ofPlace(name)}`, wanted)).map(({ name, pages }) => row(name, ofPlace(name) || 'No address', pages.length));
-  const isNew = wanted && !places.some(({ name }) => isSamePlace(name, wanted));
-  list().innerHTML = found.join('') + (isNew ? row(wanted, 'A new place', '') : '');
-  list().hidden = !list().innerHTML;
-  list().scrollTop = 0;
-  input().setAttribute('aria-expanded', String(isOpen()));
-  input().removeAttribute('aria-activedescendant');
+const row = (action, name, count, about = '') => `<button type="button" role="option" aria-selected="false" tabindex="-1" data-do="${action}" data-name="${esc(name)}"><b>${esc(name)}</b><small>${count}</small>${about ? `<small>${esc(about)}</small>` : ''}</button>`;
+const ROWS = {
+  /** The places for what you typed, the ones you wrote from most first. A name that is not there yet comes last. */
+  [FIELD.PLACE](typed) {
+    const { ofPage } = data.book();
+    const wanted = tidy(typed);
+    const places = data.places().map(({ name, pages }) => ({ name, pages, addresses: addressesOn(pages, ofPage) }));
+    const found = places.filter(({ name, addresses }) => find([name, ...addresses.map(({ address }) => address)].join(' '), wanted));
+    const isNew = wanted && !places.some(({ name }) => isSamePlace(name, wanted));
+    return [...found.map(({ name, pages, addresses }) => row('use-place', name, pages.length, aboutAddresses(addresses))), ...(isNew ? [row('use-place', wanted, '', 'A new place')] : [])];
+  },
+  /** The addresses you used at the place in the form, the most used first. */
+  [FIELD.ADDRESS]: (typed) => data.addressesAt(inputOf(FIELD.PLACE).value).filter(({ address }) => find(address, tidy(typed))).map(({ address, pages }) => row('use-address', address, pages.length)),
+};
+
+/** Opens the list of a field with what fits the text you typed. */
+export function openList(id, typed = '') {
+  closeList();
+  const list = listOf(id);
+  list.innerHTML = ROWS[id](typed).join('');
+  list.hidden = !list.innerHTML;
+  list.scrollTop = 0;
+  inputOf(id).setAttribute('aria-expanded', String(!list.hidden));
 }
 export function closeList() {
-  if (!isOpen()) return;
-  list().hidden = true;
-  input().setAttribute('aria-expanded', 'false');
-  input().removeAttribute('aria-activedescendant');
+  const id = openField();
+  if (!id) return;
+  listOf(id).hidden = true;
+  inputOf(id).setAttribute('aria-expanded', 'false');
+  inputOf(id).removeAttribute('aria-activedescendant');
 }
 /** Marks the next row (1) or the one before (-1). */
 function mark(step) {
@@ -40,20 +54,20 @@ function mark(step) {
   all.forEach((row) => { row.setAttribute('aria-selected', String(row === next)); row.id = ''; });
   next.id = 'where-now';
   next.scrollIntoView({ block: 'nearest' });
-  input().setAttribute('aria-activedescendant', next.id);
+  inputOf(openField()).setAttribute('aria-activedescendant', next.id);
 }
 const STEP = { ArrowDown: 1, ArrowUp: -1 };
-/** The arrow keys, Enter and Escape in the field. */
+/** The arrow keys, Enter and Escape in a field with a list. */
 export function press(e) {
   if (STEP[e.key]) {
     e.preventDefault();
-    if (!isOpen()) openList();
-    if (isOpen()) mark(STEP[e.key]);
-  } else if (isOpen() && e.key === 'Enter') {
+    if (!isOpen(e.target.id)) openList(e.target.id);
+    if (openField()) mark(STEP[e.key]);
+  } else if (openField() && e.key === 'Enter') {
     e.preventDefault(); // the page is not saved yet
     const row = rows().find(isMarked);
     if (row) row.click(); else closeList();
-  } else if (isOpen() && e.key === 'Escape') {
+  } else if (openField() && e.key === 'Escape') {
     e.preventDefault();
     closeList();
   }
