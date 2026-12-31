@@ -1,7 +1,6 @@
 // Turns the text of a page into HTML, and searches in it.
 
-const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
+import { esc } from './parts.js';
 
 // ---------- showing a page ----------
 

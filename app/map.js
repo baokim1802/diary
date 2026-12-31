@@ -4,8 +4,7 @@ import * as data from './data.js';
 import { yearOf } from './dates.js';
 import { row } from './pages.js';
 import { MAX_ADDRESS, MAX_PLACE, WORLD, citiesLike, citiesNamed, groupPins, inheritAddress, inheritSpot, isSamePlace, readCities, realFirst, toMap, toSpot, withAddress, withSpot } from './places.js';
-import { esc } from './text.js';
-import { closeSheet, empty, field, openSheet, plural, toast } from './ui.js';
+import { closeSheet, empty, esc, field, openSheet, plural, toast } from './parts.js';
 
 const MAPS = 'https://www.google.com/maps/search/?api=1&query='; // opened only when you press the link
 const MAX_ZOOM = 20; // pixels for one step of the map: close enough to tell two neighbouring towns apart

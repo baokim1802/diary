@@ -3,15 +3,20 @@ import * as data from './data.js';
 import { importFolder, saveBackup } from './move.js';
 import { compare, CHANGE, fixDictation } from './fix.js';
 import { isDay, today } from './dates.js';
-import { codeFrom, newPasscodeFields, openDevice, passcodeFrom, setupLink } from './login.js';
+import { codeFrom, newPasscodeFields, openDevice, passcodeFrom } from './login.js';
 import { makeCode, showCode } from './lock.js';
+import { chooseLook, lookSettings, settingsPart, showScene } from './looks.js';
 import * as map from './map.js';
 import * as pages from './pages.js';
 import { hasPlace, isRough, isSamePlace, placeNear, tidy, withAddress, withHere } from './places.js';
-import { FONT, LOOK, TITLE, VIEW, emptyPage, isSecret, isSound } from './rules.js';
+import { CALENDAR, TITLE, VIEW, emptyPage, isSecret, isSound } from './rules.js';
+import { setupLink } from './sign-in.js';
 import { HTTP, isOffline } from './supa.js';
-import { esc, fromWriting, toWriting } from './text.js';
-import { ask, closeSheet, diaryTitle, field, hideToast, openSheet, plural, toast } from './ui.js';
+import { ask, closeSheet, esc, field, hideToast, openSheet, plural, toast } from './parts.js';
+import { fromWriting, toWriting } from './text.js';
+import { VIEW as TODO } from './todo-rules.js';
+import * as todos from './todo-ui.js';
+import { calendarSwitch, diaryTitle } from './ui.js';
 import * as where from './where.js';
 
 const DRAFT_MS = 400; // how long after the last letter the draft is kept
@@ -20,22 +25,11 @@ const SYNC_AFTER_MS = 60_000; // look for changes when you come back after this 
 const CLOSE_AFTER_MS = 5 * 60_000; // New Year closes by itself when nothing is touched for this time
 const LOCK_AFTER_MS = 15 * 60_000; // the whole diary closes after this time and asks for the passcode
 const CHECK_MS = 10_000; // how often the app looks if it is time to close
-const THEME_KEY = 'diary:theme';
-const THEMES = [['', 'Like my device'], ['light', 'Day'], ['dark', 'Evening']];
-const LOOK_KEY = 'diary:look';
-const LOOKS = [[LOOK.ROSE, 'Roses', 'rose-mini.webp'], [LOOK.CAPYBARA, 'Capy', 'capybara-face.svg'], [LOOK.RACCOON, 'Roony', 'raccoon-face.svg'], [LOOK.RED_PANDA, 'Red', 'red-panda-face.svg']];
-const FONT_KEY = 'diary:font';
-const FONTS = [[FONT.GARAMOND, 'Garamond'], [FONT.LORA, 'Lora'], [FONT.PLAYFAIR, 'Playfair'], [FONT.NUNITO, 'Nunito'], [FONT.QUICKSAND, 'Quicksand'], [FONT.PATRICK_HAND, 'Patrick'], [FONT.MALI, 'Mali'], [FONT.DANCING_SCRIPT, 'Dancing']];
 const VIEW_KEY = 'diary:view';
-// The pictures in the corner: <theme>-scene-<name>.svg
-const SCENES = {
-  [LOOK.ROSE]: ['prince', 'watching', 'moon', 'reading', 'glass', 'vase', 'planet', 'letter'],
-  [LOOK.CAPYBARA]: ['garden', 'apple', 'stack', 'boba', 'hotpot', 'bbq', 'diary', 'strawberry', 'reading', 'moon', 'letter'],
-  [LOOK.RACCOON]: ['garden', 'pear', 'nap', 'sweets', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
-  [LOOK.RED_PANDA]: ['garden', 'peach', 'nap', 'bamboo', 'boba', 'hotpot', 'bbq', 'diary', 'moon', 'letter'],
-};
-const NAV = [['', 'Home'], ['diary', 'Diary'], ['calendar', 'Calendar'], ['map', 'Map'], ['search', 'Search'], ['words', 'Words']];
-const PLACE = { HOME: '', DIARY: 'diary', PAGE: 'page', CALENDAR: 'calendar', MAP: 'map', SEARCH: 'search', CHECK: 'check', WORDS: 'words', WRITE: 'write', NEW_YEAR: 'new-year' };
+const CALENDAR_KEY = 'diary:calendar';
+const TODO_NAME = 'diary-todo'; // what the copies of the to-dos on this device are called
+const NAV = [['', 'Home'], ['diary', 'Diary'], ['calendar', 'Calendar'], ['todo', 'To-do'], ['map', 'Map'], ['search', 'Search'], ['words', 'Words']];
+const PLACE = { HOME: '', DIARY: 'diary', PAGE: 'page', DAY: 'day', CALENDAR: 'calendar', TODO: 'todo', MAP: 'map', SEARCH: 'search', CHECK: 'check', WORDS: 'words', WRITE: 'write', NEW_YEAR: 'new-year' };
 
 const $ = (selector) => document.querySelector(selector);
 const main = () => $('#main');
@@ -50,6 +44,7 @@ function address() {
 }
 const pathOf = (page) => `${isSecret(page) ? PLACE.NEW_YEAR : PLACE.PAGE}/${page.id}`;
 const chosenView = () => (localStorage.getItem(VIEW_KEY) === VIEW.FULL ? VIEW.FULL : VIEW.LISTS);
+const chosenCalendar = () => (localStorage.getItem(CALENDAR_KEY) === CALENDAR.TODO ? CALENDAR.TODO : CALENDAR.DIARY);
 const go = (path) => { if (location.hash === `#/${path}`) show(); else location.hash = `#/${path}`; };
 
 // The page that is being written: { page, version, beforeFix, usual, here }. `usual` is the place that the app filled in by itself, and `here` is your position after you pressed Use my location.
@@ -72,6 +67,14 @@ function restoreScreen({ scrolled, opened }) {
   SCROLLED.forEach((part, i) => { if ($(part)) $(part).scrollTop = scrolled[i]; });
 }
 
+/** The place of a screen with to-dos. todo-ui.js fills it. */
+const todoScreen = (view) => `<div data-todo="${view}"></div>`;
+function calendar(params) {
+  if (chosenCalendar() === CALENDAR.DIARY) return pages.calendar(params);
+  if (screen?.hash !== location.hash) todos.look({ month: params.get('month') });
+  return todoScreen(TODO.MONTH);
+}
+
 async function show() {
   rememberScreen();
   const { place, id, params } = address();
@@ -82,7 +85,9 @@ async function show() {
     [PLACE.HOME]: () => pages.home(params, usual),
     [PLACE.DIARY]: () => pages.diary(id, null, chosenView()),
     [PLACE.PAGE]: () => { const page = data.pages.get(id); return page ? pages.diary(pages.monthOfPage(page), page, chosenView(), from) : pages.diary(null, null, chosenView()); },
-    [PLACE.CALENDAR]: () => pages.calendar(params),
+    [PLACE.DAY]: () => (isDay(id) ? pages.dayPage(id, from) : calendar(params)),
+    [PLACE.CALENDAR]: () => calendar(params),
+    [PLACE.TODO]: () => todoScreen([TODO.SOMEDAY, TODO.STATS].includes(id) ? id : TODO.WEEK),
     [PLACE.MAP]: map.screen,
     [PLACE.SEARCH]: () => pages.search(params),
     [PLACE.CHECK]: pages.check,
@@ -90,9 +95,10 @@ async function show() {
     [PLACE.NEW_YEAR]: () => newYear(id, params, secret),
   }[place];
   if (place === PLACE.WRITE) { if (!await startWriting(id, params)) return; } else main().innerHTML = (html ?? (() => pages.home(params, usual)))();
+  todos.draw();
   document.body.classList.toggle('night', Boolean($('.gate, .new-years, .new-year-page')) || Boolean(writing && isSecret(writing.page)));
   main().scrollTop = 0;
-  const current = [PLACE.PAGE, PLACE.NEW_YEAR].includes(place) ? PLACE.DIARY : place;
+  const current = { [PLACE.PAGE]: PLACE.DIARY, [PLACE.NEW_YEAR]: PLACE.DIARY, [PLACE.DAY]: PLACE.CALENDAR }[place] ?? place;
   $('#nav').innerHTML = NAV.map(([path, name]) => `<a href="#/${path}" ${path === current ? 'aria-current="page"' : ''}>${name}</a>`).join('');
   showScene();
   $('#offline').hidden = data.isOnline;
@@ -108,7 +114,7 @@ async function show() {
     from = null;
   }
   screen = { place, hash: location.hash };
-  if ([PLACE.PAGE, PLACE.WRITE].includes(place)) return;
+  if ([PLACE.PAGE, PLACE.DAY, PLACE.WRITE].includes(place)) return;
   if (from?.hash === location.hash) restoreScreen(from);
   from = null;
 }
@@ -116,16 +122,6 @@ async function show() {
 function showTitle() {
   document.title = data.title();
   $('#name').innerHTML = diaryTitle(data.title());
-}
-
-const chosenLook = () => { const saved = localStorage.getItem(LOOK_KEY); return Object.values(LOOK).includes(saved) ? saved : LOOK.ROSE; };
-const chosenFont = () => { const saved = localStorage.getItem(FONT_KEY); return Object.values(FONT).includes(saved) ? saved : FONT.GARAMOND; };
-
-/** Puts one of the pictures of the theme in the corner. */
-function showScene() {
-  const look = chosenLook();
-  const names = SCENES[look];
-  document.documentElement.style.setProperty('--scene', `url(${look}-scene-${names[Math.floor(Math.random() * names.length)]}.svg)`);
 }
 
 // ---------- New Year ----------
@@ -476,12 +472,9 @@ function setText(text) { $('textarea').value = text; grow(); changed(); }
 
 // ---------- settings ----------
 
-const settingsPart = (name, inner) => `<section><h3>${name}</h3><div class="row">${inner}</div></section>`;
 const settingsSheet = () => openSheet('Settings', `<div class="settings">
   <form data-form="title">${field('Title', 'diary-title', { value: data.title(), attrs: `maxlength="${TITLE.MAX_LETTERS}" placeholder="${TITLE.DEFAULT}" autocomplete="off"` })}<button class="btn">Save</button></form>
-  <section><h3>Theme</h3><div class="row looks">${LOOKS.map(([id, name, picture]) => `<label class="chip"><input type="radio" name="look" value="${id}" ${id === chosenLook() ? 'checked' : ''}><img src="${picture}" alt="">${name}</label>`).join('')}</div></section>
-  ${settingsPart('Colors', THEMES.map(([id, name]) => `<label class="chip"><input type="radio" name="theme" value="${id}" ${id === (localStorage.getItem(THEME_KEY) ?? '') ? 'checked' : ''}>${name}</label>`).join(''))}
-  <section><h3>Font</h3><div class="row fonts">${FONTS.map(([id, name]) => `<label class="chip ${id}"><input type="radio" name="font" value="${id}" ${id === chosenFont() ? 'checked' : ''}>${name}</label>`).join('')}</div></section>
+  ${lookSettings()}
   ${settingsPart('Import and backup', '<button class="btn" data-do="import">Import a folder</button><button class="btn" data-do="backup">Save a backup</button>')}
   ${settingsPart('Dictation helper', `<button class="btn" data-do="helper">${data.settings.helperKey ? 'Change the key' : 'Set it up'}</button>`)}
   ${settingsPart('Devices', '<button class="btn" data-do="copy-link">Add a device</button><button class="btn" data-do="new-code">New diary code</button>')}
@@ -565,6 +558,11 @@ const actions = {
     localStorage.setItem(VIEW_KEY, view);
     go(pathOf(data.pageOf(id)));
   },
+  'calendar-of'({ calendar: chosen, month }) {
+    localStorage.setItem(CALENDAR_KEY, chosen);
+    screen = null; // so the to-dos go to this month too
+    go(`${PLACE.CALENDAR}?month=${month}`);
+  },
   /** Brings up the next cards. After the last ones it starts again. */
   'more-memories'() {
     const box = $('.memories');
@@ -647,7 +645,7 @@ const actions = {
     settingsSheet();
   },
   async 'copy-link'() {
-    await navigator.clipboard.writeText(setupLink());
+    await navigator.clipboard.writeText(setupLink(data.connection));
     toast('The link is copied. Open or paste it on the new device, then sign in and type your diary code.');
   },
   async backup() {
@@ -659,7 +657,7 @@ const actions = {
   },
   async 'sign-out'() {
     const drafts = (await data.draftIds()).length;
-    if (!await ask(`${drafts ? `${plural(drafts, 'page')} on this device ${drafts === 1 ? 'is' : 'are'} not saved yet and will be lost. ` : ''}Remove the diary from this device? You need your diary code to open it here again.`, 'Sign out')) return;
+    if (!await ask(`${drafts ? `${plural(drafts, 'page')} on this device ${drafts === 1 ? 'is' : 'are'} not saved yet and will be lost. ` : ''}Remove the diary from this device? You need your diary code to open it here again.`, 'Sign out') || !await todos.leave()) return;
     writing = null;
     await data.forgetDevice();
     location.assign(location.pathname);
@@ -806,9 +804,8 @@ function listen() {
     const { target } = e;
     if (target.id === 'add-files') addFiles([...target.files]).catch(problem).finally(() => { target.value = ''; });
     if (target.id === 'import-folder') runImport([...target.files]).catch(problem);
-    if (target.name === 'theme') { localStorage.setItem(THEME_KEY, target.value); window.applyLook(); }
-    if (target.name === 'look') { localStorage.setItem(LOOK_KEY, target.value); window.applyLook(); showScene(); }
-    if (target.name === 'font') { localStorage.setItem(FONT_KEY, target.value); window.applyLook(); refit(); }
+    if (chooseLook(target)) refit();
+    if (target.id === 'f-date' && isDay(target.value)) showNotes(target.value);
     if (target.dataset.change) go(`${PLACE.CALENDAR}?month=${$('[data-change=year]').value}-${$('[data-change=month]').value}`);
   });
   const checkIdle = () => closeIdle().catch(problem);
@@ -828,11 +825,19 @@ function listen() {
   window.addEventListener('online', () => refresh().catch(problem));
 }
 
-/** Gets what is new. The page is drawn again, but never while you are writing. */
+/** Shows the to-dos around the day that you chose for the page. */
+function showNotes(day) {
+  const notes = $('.write-page [data-todo]');
+  if (!notes) return; // a New Year page has none
+  notes.dataset.day = day;
+  todos.draw();
+}
+
+/** Gets what is new. The page is drawn again, but never while you are writing a page or a to-do. */
 async function refresh() {
   const isNew = await data.sync();
   $('#offline').hidden = data.isOnline;
-  if (isNew && !writing && !$('#sheet').open) await show();
+  if (isNew && !writing && !$('#sheet').open && !document.activeElement.closest('[data-todo]')) await show();
 }
 
 async function start() {
@@ -840,6 +845,11 @@ async function start() {
   await openDevice();
   showTitle(); // again, because the title of another account is removed by now
   await data.loadCopies();
+  await todos.start({
+    client: data.db, name: TODO_NAME, report: problem,
+    links: [[`#/${PLACE.TODO}/${TODO.SOMEDAY}`, 'Someday'], [`#/${PLACE.TODO}/${TODO.STATS}`, 'Stats']],
+    switcher: (month) => calendarSwitch(CALENDAR.TODO, month),
+  }).catch(problem); // the diary opens without the to-dos too
   stayOpen();
   listen();
   $('#header').hidden = false;

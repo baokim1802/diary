@@ -6,6 +6,7 @@ import { prepare } from './files.js';
 import * as lockbox from './lock.js';
 import { OPENS } from './lock.js';
 import { addressBook, addressesIn, hasPlace, placesOf } from './places.js';
+import { kept } from './boxes.js';
 import * as store from './store.js';
 import { HTTP, createClient, isOffline } from './supa.js';
 import { fileMark } from './text.js';
@@ -20,10 +21,6 @@ const TITLE_KEY = 'diary:title';
 const AROUND_DAYS = 3;
 const SAVE_AT_ONCE = 4; // pages that are changed at the same time
 
-const kept = (name) => ({
-  load: () => JSON.parse(localStorage.getItem(name) ?? 'null'),
-  save: (value) => (value ? localStorage.setItem(name, JSON.stringify(value)) : localStorage.removeItem(name)),
-});
 export const connection = kept(CONNECTION_KEY);
 const keptTitle = kept(TITLE_KEY); // only on this device, and not locked, because the passcode page shows it too
 export const title = () => keptTitle.load() ?? TITLE.DEFAULT;

@@ -1,20 +1,22 @@
 // The screens. Each function returns HTML for the part of the address after '#'.
 import * as data from './data.js';
-import { SHORT_DAY, addDays, addMonths, daysInMonth, isDay, monthKey, monthName, newYearOf, showDay, today, weekdayOf, yearOf } from './dates.js';
-import { MIN_WORD, MOOD_LABEL, VIEW, WEATHER_LABEL, YEAR, isSecret, isSound } from './rules.js';
+import { SHORT_DAY, addDays, addMonths, daysInMonth, isDay, monthKey, monthName, newYearOf, showDay, sinceMonday, today, weekOf, yearOf } from './dates.js';
+import { CALENDAR, MIN_WORD, MOOD_LABEL, VIEW, WEATHER_LABEL, YEAR, isSecret, isSound } from './rules.js';
 import { MAX_ADDRESS, MAX_PLACE, hasPlace, isPlaceName, isSamePlace, tidy } from './places.js';
-import { bare, countWords, esc, filesIn, find, snippet, toHtml, toWriting } from './text.js';
-import { arrow, calendarButton, choice, empty, field, flowerOf, plural, signs, signsOf, titleOf, viewButtons, wordField } from './ui.js';
+import { arrow, empty, esc, field, flowerOf, plural } from './parts.js';
+import { VIEW as TODO } from './todo-rules.js';
+import { bare, countWords, filesIn, find, snippet, toHtml, toWriting } from './text.js';
+import { calendarButton, calendarSwitch, choice, signs, signsOf, titleOf, viewButtons, wordField } from './ui.js';
 
 const MAX_FOUND = 100;
 const MAX_TITLE = 120; // letters, for a New Year page and for old pages with a sentence as their title
 const MAX_MEMORIES = 12;
 const LATEST = 20; // more than fit on a normal screen: app.js hides the ones without room
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const NO_DATE = 'none'; // in place of a month, for old pages whose day is not known
 export const ONLY_FAVORITES = 'favorites';
 
 const pageLink = (page) => `#/${isSecret(page) ? 'new-year' : 'page'}/${page.id}`;
+const dayLink = (page) => `#/day/${page.date}`;
 const nameOf = (page) => page.title || (page.date ? '' : page.origin.name);
 const firstPhoto = (page) => page.files.find((file) => !isSound(file.type));
 
@@ -135,10 +137,9 @@ const pageButtons = (page) => `<div class="page-buttons">${isSecret(page) ? '' :
 /** The < beside the date. `from` is the screen where you opened the page. */
 const returnLink = (from) => (from ? `<a class="return" href="${esc(from.hash)}" aria-label="Back to ${from.name}" title="Back to ${from.name}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2 4 8l6 6"/></svg></a>` : '');
 
-function paper(page, view, from) {
-  const order = page.date ? data.dated() : data.undated();
-  const at = order.findIndex((other) => other.id === page.id);
-  return `<article class="paper" data-id="${page.id}"><header><div class="turn">${viewButtons(page.id, view, page.date && monthKey(page.date))}${order[at - 1] ? arrow('back', pageLink(order[at - 1]), 'The page before') : ''}${order[at + 1] ? arrow('next', pageLink(order[at + 1]), 'The next page') : ''}</div>
+/** An open page. `before` and `after` are the pages for its arrows, and `linkTo` makes their addresses. */
+function paper(page, { view, from, before, after, linkTo = pageLink }) {
+  return `<article class="paper" data-id="${page.id}"><header><div class="turn">${viewButtons(page.id, view, page.date && monthKey(page.date))}${before ? arrow('back', linkTo(before), 'The page before') : ''}${after ? arrow('next', linkTo(after), 'The next page') : ''}</div>
     <h1>${returnLink(from)}${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${page.date ? placeLink(page) : esc(page.origin.folder)}</p>${pageButtons(page)}</header>
     ${page.date ? '' : '<p class="notice">The day of this page is not known. <a href="#/check">Choose it</a></p>'}
     ${wordsOf(page)}
@@ -154,10 +155,23 @@ export function diary(month, page, view, from = null) {
   const level = page ? 'page' : month ? 'month' : 'years';
   const open = page ?? (month ? data.lastRead(list) : list.at(-1));
   const shownAs = open ? view : VIEW.LISTS;
+  const order = open?.date ? data.dated() : data.undated();
+  const at = order.findIndex((other) => other.id === open?.id);
   return `<div class="page book" data-level="${level}" data-view="${shownAs}">
     ${years(shown, shownAs === VIEW.LISTS ? null : open)}
     <section class="month"><header><a class="link up" href="#/diary">All months</a><h2>${monthTitle(shown)}</h2>${shown === NO_DATE ? '' : calendarButton(shown)}</header><div class="rows">${list.map((one) => row(one, { chosen: one.id === open?.id })).join('') || empty('No pages in this month.')}</div></section>
-    <section class="reading"><a class="link up" href="#/diary/${shown}">${monthTitle(shown)}</a>${open ? paper(open, shownAs, from) : empty('Choose a page to read.')}</section></div>`;
+    <section class="reading"><a class="link up" href="#/diary/${shown}">${monthTitle(shown)}</a>${open ? paper(open, { view: shownAs, from, before: order[at - 1], after: order[at + 1] }) : empty('Choose a page to read.')}</section></div>`;
+}
+
+/** The three notes with to-dos: the day before, the day, and the day after. todo-ui.js fills them. */
+const notes = (day) => `<div data-todo="${TODO.THREE}" data-day="${day}"></div>`;
+
+/** The pages of one day, with the to-dos beside them. */
+export function dayPage(day, from) {
+  const order = data.dated();
+  const here = order.filter((page) => page.date === day);
+  const around = { from, before: order.findLast((page) => page.date < day), after: order.find((page) => page.date > day), linkTo: dayLink };
+  return `<div class="page day-page"><section class="reading">${here.map((page) => paper(page, around)).join('') || `${empty('No page on this day.')}<p class="alone"><a class="btn primary" href="#/write?date=${day}">Write a page</a></p>`}</section>${notes(day)}</div>`;
 }
 export const monthOfPage = (page) => (page.date ? monthKey(page.date) : NO_DATE);
 
@@ -221,7 +235,7 @@ export function calendar(params) {
   const month = isDay(`${wanted}-01`) ? wanted : monthKey(today());
   const [year, number] = month.split('-').map(Number);
   const list = data.inMonth(month);
-  const cells = Array.from({ length: weekdayOf(`${month}-01`) }, () => '<i></i>');
+  const cells = Array.from({ length: sinceMonday(`${month}-01`) }, () => '<i></i>');
   for (let n = 1; n <= daysInMonth(year, number); n++) {
     const day = `${month}-${String(n).padStart(2, '0')}`;
     const here = list.filter((page) => page.date === day);
@@ -229,17 +243,17 @@ export function calendar(params) {
     const inner = `<span class="side"><b>${n}</b><span>${signsOf(here)}</span></span>${here.length ? dayCard(here, picture) : ''}`;
     const cls = `day ${flowerOf(day)} ${here.length ? 'busy' : ''} ${picture ? 'pictured' : ''} ${day === today() ? 'today' : ''} ${day > today() ? 'future' : ''}`;
     const label = `${showDay(day)}, ${here.length ? plural(here.length, 'page') : 'write a page'}`;
-    cells.push(`<a class="${cls}" href="${here.length ? pageLink(here[0]) : `#/write?date=${day}`}" aria-label="${label}">${inner}</a>`);
+    cells.push(`<a class="${cls}" href="${here.length ? dayLink(here[0]) : `#/write?date=${day}`}" aria-label="${label}">${inner}</a>`);
   }
   const all = data.dated();
   const from = all.length ? Math.min(yearOf(all[0].date), year) : year;
   const to = Math.max(yearOf(today()), year, all.length ? yearOf(all.at(-1).date) : year);
   const option = (value, label, chosen) => `<option value="${value}" ${chosen ? 'selected' : ''}>${label}</option>`;
-  return `<div class="page dates"><div class="top"><h1>${monthName(number)} ${year}</h1>
+  return `<div class="page dates"><div class="top"><h1>${monthName(number)} ${year}</h1>${calendarSwitch(CALENDAR.DIARY, month)}
     <select data-change="month" aria-label="Month">${Array.from({ length: 12 }, (_, i) => option(String(i + 1).padStart(2, '0'), monthName(i + 1), i + 1 === number)).join('')}</select>
     <select data-change="year" aria-label="Year">${Array.from({ length: to - from + 1 }, (_, i) => option(to - i, to - i, to - i === year)).join('')}</select>
     ${arrow('back', `#/calendar?month=${addMonths(month, -1)}`, 'The month before')}${arrow('next', `#/calendar?month=${addMonths(month, 1)}`, 'The month after')}</div>
-    <div class="weekdays">${WEEKDAYS.map((name) => `<small>${name}</small>`).join('')}</div><div class="calendar">${cells.join('')}</div></div>`;
+    <div class="weekdays">${weekOf(today()).map((day) => `<small>${showDay(day, { weekday: 'short' })}</small>`).join('')}</div><div class="calendar">${cells.join('')}</div></div>`;
 }
 
 // ---------- search ----------
@@ -308,12 +322,13 @@ const locationField = (value) => `<div class="where"><div class="field"><label f
 export function write({ page, version }) {
   const secret = isSecret(page);
   const address = data.book().ofPage(page);
-  return `<form class="page writing" data-form="write"><header><h1>${secret ? 'New Year' : version ? 'Edit' : 'Write'}</h1><p id="saved" role="status"></p><button type="button" class="btn" data-do="discard">${version ? 'Undo changes' : 'Throw away'}</button><button class="btn primary">Save</button></header>
+  const form = `<form class="${secret ? 'page ' : ''}writing" data-form="write"><header><h1>${secret ? 'New Year' : version ? 'Edit' : 'Write'}</h1><p id="saved" role="status"></p><button type="button" class="btn" data-do="discard">${version ? 'Undo changes' : 'Throw away'}</button><button class="btn primary">Save</button></header>
     <div class="facts ${secret ? 'with-year' : ''}">${secret ? yearField(page.year) : ''}${field(secret ? 'Written on' : 'Day', 'date', { type: 'date', value: page.date ?? '', required: !secret })}${secret ? field('Title', 'title', { value: page.title, attrs: `maxlength="${MAX_TITLE}" autocomplete="off"` }) : locationField(page.title)}
       ${secret ? '' : choice('Weather', 'weather', WEATHER_LABEL, page.weather)}${choice('Mood', 'mood', MOOD_LABEL, page.mood)}
       ${secret ? '' : `<div>${field('Address', 'address', { value: address, attrs: `maxlength="${MAX_ADDRESS}" autocomplete="off"` })}<small id="address-note" role="status">${esc(addressNote(page, page.title, address))}</small></div>`}</div>
     <textarea name="text" aria-label="Text" placeholder="${secret ? 'Năm mới…' : 'Hôm nay…'}">${esc(toWriting(page.text, page.files))}</textarea>
     <div id="strip">${strip(page.files)}</div>
     <div class="tools"><label class="btn">Add photos<input type="file" id="add-files" accept="image/*,audio/mpeg" multiple hidden></label><button type="button" class="btn" data-do="fix">Fix dictation</button><button type="button" class="btn" data-do="undo-fix" hidden>Undo the fix</button><a class="link" href="#/words">My words</a></div></form>`;
+  return secret ? form : `<div class="page write-page">${form}${notes(page.date ?? today())}</div>`;
 }
 

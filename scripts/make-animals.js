@@ -12,7 +12,7 @@ import { TEA } from './snacks.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
 const { ASLEEP, HAPPY } = EYES;
-const { capyHead, capySits, capyFlat, capyNaps, lightHead, lightSits, lightFlat } = animal;
+const { capyHead, capySits, capyFlat, capyHangs, capyLies, lightHead, lightSits, lightFlat } = animal;
 const { head: roonHead, sits: roonSits, naps: roonNaps, flat: roonFlat } = animal.roon;
 const { head: pandaHead, sits: pandaSits, naps: pandaNaps, flat: pandaFlat } = animal.redPanda;
 const save = (name, width, height, art, options) => writeFileSync(join(APP, `${name}.svg`), picture(width, height, art, options));
@@ -101,8 +101,8 @@ const snackRow = (list) => bold(1.3, () => list.map((draw, i) => put(32 + i * 66
 // ---------- Capy and the light capybara ----------
 
 littles('capybara', [
-  face(capyHead, 0.7, 74), food(snack.apple, 1.95, 72), whole(capyFlat, 0.45), food(milkTea, 1.35, 80), whole(capyWith.apple, 0.55), food(snack.strawberry, 2.05, 60),
-  whole(capyNaps, 0.45), potted(plant.tallCactus, 1.22), face(() => lightHead(HAPPY), 0.78), food(plant.rosette, 1.9, 64), potted(plant.roundCactus), potted(plant.aloe, 1.42),
+  face(capyHead, 0.7, 74), food(snack.apple, 1.95, 72), whole(capyFlat, 0.45), food(milkTea, 1.35, 80), whole(capyWith.apple, 0.55), whole(() => capyLies({ hugs: snack.apple() }), 0.5),
+  whole(() => capyLies(), 0.5), potted(plant.tallCactus, 1.22), face(() => lightHead(HAPPY), 0.78), food(plant.rosette, 1.9, 64), potted(plant.roundCactus), potted(plant.aloe, 1.42),
 ]);
 save('capybara-face', 120, 100, bold(1.5, () => put(60, 58, capyHead(), { size: 0.56 })));
 save('capybara-button', 120, 100, bold(1.5, () => put(60, 58, capyHead(), { size: 0.56 })));
@@ -110,7 +110,7 @@ save('capybara-snack', 56, 56, bold(1.3, () => put(28, 32, snack.apple(), { size
 save('capybara-asleep', 120, 110, bold(1.5, () => put(60, 88, capyFlat(), { size: 0.43 })));
 save('capybara-awake', 120, 110, bold(1.5, () => put(60, 63, capyHead(), { size: 0.62 })));
 save('capybara-cactus', 44, 32, cactusPiece('#8fbf7f'));
-garland('capybara', '#8a6242', '#d9b58c', [capyFlat, () => lightFlat(), capyNaps, () => lightFlat(HAPPY), capyFlat, () => lightFlat(ASLEEP)], [snack.apple, snack.star, snack.strawberry, snack.apple, snack.heart, snack.candy], [plant.roundCactus, plant.aloe, plant.tallCactus, plant.echeveria, plant.moonCactus, plant.jade]);
+garland('capybara', '#8a6242', '#d9b58c', [capyFlat, () => lightFlat(), capyHangs, () => lightFlat(HAPPY), capyFlat, () => lightFlat(ASLEEP)], [snack.apple, snack.star, snack.strawberry, snack.apple, snack.heart, snack.candy], [plant.roundCactus, plant.aloe, plant.tallCactus, plant.echeveria, plant.moonCactus, plant.jade]);
 save('capybara-corner-br', 200, 200, put(88, 194, capyWith.apple(), { size: 0.76 }) + put(172, 196, plant.roundCactus(), { size: 0.86 }));
 save('capybara-corner-tl', 200, 200, corner('#a87a52', [snack.apple, plant.rosette, plant.pinkRosette, snack.strawberry, hanging, snack.apple]));
 save('capybara-row', 330, 100, bold(1.3, () => put(78, 96, capyFlat(), { size: 0.57 }) + put(218, 96, lightFlat(HAPPY), { size: 0.45 }) + put(304, 96, plant.roundCactus(), { size: 0.85 })));

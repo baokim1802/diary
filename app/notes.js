@@ -3,7 +3,8 @@
 // A page is a Markdown file. Lines between --- at the top hold details. From OneNote only `onenote-id` is there,
 // and the day is read from the name and the folders. A backup has all of the details.
 import { EXTENSION, WEATHER, emptyPage, isSecret } from './rules.js';
-import { isDay, readName, showDay } from './dates.js';
+import { isDay, showDay } from './dates.js';
+import { readName } from './old-names.js';
 import { fileMark } from './text.js';
 
 const PAGE_FILE = /\.md$/i;

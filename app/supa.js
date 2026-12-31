@@ -6,7 +6,7 @@
 // `storage` keeps the session between visits: { load() -> session | null, save(session | null) }.
 
 const PAGE_SIZE = 500; // rows in one request. Supabase allows at most 1000
-export const HTTP = { BAD_REQUEST: 400, UNAUTHORIZED: 401, NOT_FOUND: 404, CONFLICT: 409, SERVER_ERROR: 500 };
+export const HTTP = { BAD_REQUEST: 400, UNAUTHORIZED: 401, FORBIDDEN: 403, NOT_FOUND: 404, CONFLICT: 409, SERVER_ERROR: 500 };
 const DEFAULT_SESSION_SECONDS = 3600;
 const REFRESH_BEFORE_MS = 60_000;
 const ENDED_SESSION = ['session_not_found', 'bad_jwt'];

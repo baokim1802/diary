@@ -4,7 +4,7 @@ import { typeOf } from './files.js';
 import { backupNames, backupText, placeFiles, readFolder } from './notes.js';
 import { today } from './dates.js';
 import { isSecret } from './rules.js';
-import { plural } from './ui.js';
+import { plural } from './parts.js';
 import { createZip } from './zip.js';
 
 const AT_ONCE = 4; // pages that are sent at the same time

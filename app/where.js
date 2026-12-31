@@ -3,7 +3,8 @@
 // the address is not known yet: then OpenStreetMap is asked for the address.
 import * as data from './data.js';
 import { isSamePlace, readAddress, tidy } from './places.js';
-import { esc, find } from './text.js';
+import { esc } from './parts.js';
+import { find } from './text.js';
 
 const list = () => document.getElementById('where-list');
 const input = () => document.getElementById('f-title');

@@ -1,6 +1,6 @@
 // Builds the website into dist/.
 //   npm run build   builds it
-//   npm start       builds it and serves it at http://localhost:4344
+//   npm start       builds it and serves it on this computer
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(ROOT, 'dist');
 const CONFIG = join(ROOT, 'supabase.config.json'); // not in git: without it, each device asks for the address once
-export const PORT = 4344;
+export const { port: PORT } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).config;
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 const CONFIG_FILE = 'config.js';
 const ALLOWED = 'https://*.supabase.co'; // the database address that index.html lets the page talk to
@@ -37,7 +37,7 @@ export function build(config, out = OUT) {
   let html = stamp(readFileSync(join(ROOT, 'app/index.html'), 'utf8'));
   const saved = files.filter((f) => f !== 'sw.js' && f !== 'index.html').map((f) => (code.includes(f) ? `${f}?v=${version}` : f));
   if (config) {
-    writeFileSync(join(out, CONFIG_FILE), `window.DIARY_SUPABASE = ${JSON.stringify(config)};\n`);
+    writeFileSync(join(out, CONFIG_FILE), `window.SUPABASE_CONNECTION = ${JSON.stringify(config)};\n`);
     html = html.replace('<script type="module"', `<script src="${CONFIG_FILE}"></script>\n  <script type="module"`).replace(ALLOWED, new URL(config.url).origin);
     saved.push(CONFIG_FILE);
   }

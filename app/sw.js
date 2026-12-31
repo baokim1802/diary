@@ -1,6 +1,6 @@
 // Keeps the app's own files on the phone, so it opens without internet.
-// Files come from the network first and from the saved copy when offline. Your pages are not handled here: store.js keeps them, locked.
-const CACHE = 'diary';
+// Files come from the network first and from the saved copy when offline. What you write is not handled here.
+const CACHE = new URL(self.registration.scope).pathname.split('/').at(-2) || 'site'; // the last folder of the address, such as "diary", because all sites of one address share their caches
 const FILES = []; // the build fills in every file of the site
 
 self.addEventListener('install', (e) => {

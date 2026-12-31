@@ -2,13 +2,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as cityFile from '../app/cities.js';
-import { addMonths, daysInMonth, isDay, makeDay, newYearOf, readName } from '../app/dates.js';
+import { addMonths, daysInMonth, isDay, makeDay, newYearOf, weekOf } from '../app/dates.js';
 import { CHANGE, MAX_LETTERS, compare, fixDictation } from '../app/fix.js';
 import { OPENS, changeCode, createVault, lock, lockForDevice, lockWithWord, makeCode, newYearKey, openWithWord, readCode, showCode, unlock } from '../app/lock.js';
 import { backupNames, backupText, placeFiles, readFolder } from '../app/notes.js';
+import { readName } from '../app/old-names.js';
+import { esc } from '../app/parts.js';
 import { WORLD, addressBook, addressesIn, citiesLike, citiesNamed, groupPins, hasPlace, inheritAddress, inheritSpot, isRough, placeNear, placesOf, readAddress, readCities, realFirst, toMap, toSpot, withAddress, withHere, withSpot } from '../app/places.js';
 import { FILE_TYPE, WEATHER, emptyPage } from '../app/rules.js';
-import { esc, fileMark, find, fromWriting, snippet, toHtml, toWriting } from '../app/text.js';
+import { fileMark, find, fromWriting, snippet, toHtml, toWriting } from '../app/text.js';
 import { createZip } from '../app/zip.js';
 
 const LINE = 'Hôm nay trời mưa, đi ăn phở với bạn 🌧️';
@@ -313,4 +315,9 @@ test('the flat map', () => {
   assert.ok(x > 0 && x < WORLD.width / 2 && y > 0 && y < WORLD.height / 2);
   const groups = groupPins([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 100, y: 0 }], 50);
   assert.deepEqual(groups.map((group) => group.pins.length), [2, 1]);
+});
+
+test('a week starts on Monday', () => {
+  assert.deepEqual(weekOf('2027-01-03'), ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
+  assert.equal(weekOf('2026-12-28')[0], '2026-12-28');
 });

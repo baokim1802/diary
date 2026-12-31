@@ -3,7 +3,7 @@
 //   npm run dev   starts it together with the website
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import http from 'node:http';
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -52,7 +52,7 @@ async function until(check, what) {
 
 /** Starts everything. */
 export async function startSupabase({ port = 0 } = {}) {
-  const name = `diary-${randomUUID().slice(0, 8)}`;
+  const name = `local-supabase-${randomUUID().slice(0, 8)}`;
   const stop = () => { try { docker(['rm', '-f', `${name}-db`, `${name}-api`]); } catch { /* already gone */ } try { docker(['network', 'rm', name]); } catch { /* already gone */ } };
   const files = new Map();
   let server;
@@ -63,15 +63,15 @@ export async function startSupabase({ port = 0 } = {}) {
     // The image restarts Postgres once while setting up, so wait for the network port, which only opens at the end.
     await until(() => docker(['exec', `${name}-db`, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']), 'Postgres');
     sql(BASE_SQL);
-    const schema = readFileSync(`${ROOT}supabase/schema.sql`, 'utf8');
-    sql(schema);
-    sql(schema); // it promises to be safe to run twice
+    const schemas = readdirSync(`${ROOT}supabase`).filter((file) => file.endsWith('.sql')).map((file) => readFileSync(`${ROOT}supabase/${file}`, 'utf8'));
+    for (const schema of [...schemas, ...schemas]) sql(schema); // twice, because each file promises to be safe to run again
+    const [, firstTable] = schemas[0].match(/create table if not exists public\.(\w+)/);
     for (const p of PEOPLE) sql(`insert into auth.users values ('${p.id}', '${p.email}')`);
     docker(['run', '-d', '--rm', '--name', `${name}-api`, '--network', name, '-p', '127.0.0.1::3000',
       '-e', `PGRST_DB_URI=postgres://authenticator:local@${name}-db:5432/postgres`, '-e', 'PGRST_DB_SCHEMAS=public',
       '-e', 'PGRST_DB_ANON_ROLE=anon', '-e', `PGRST_JWT_SECRET=${JWT_SECRET}`, '-e', 'PGRST_DB_MAX_ROWS=1000', 'postgrest/postgrest:v12.2.3']);
     const rest = `http://${docker(['port', `${name}-api`, '3000']).trim().split('\n')[0]}`;
-    await until(async () => (await fetch(`${rest}/diary_pages?limit=0`)).status === 401, 'PostgREST');
+    await until(async () => (await fetch(`${rest}/${firstTable}?limit=0`)).status === 401, 'PostgREST');
 
     const personOf = (token) => {
       try { return PEOPLE.find((p) => p.id === JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).sub); } catch { return undefined; }
@@ -100,7 +100,7 @@ export async function startSupabase({ port = 0 } = {}) {
         // Like the policy in schema.sql: only your own folder, and nothing without a sign-in.
         const p = personOf(token);
         const path = url.pathname.replace('/storage/v1/object/', '').replace(/^authenticated\//, '');
-        const isMine = (full) => p && full.startsWith(`diary-files/${p.id}/`);
+        const isMine = (full) => p && full.split('/')[1] === p.id;
         if (req.method === 'DELETE') {
           const wanted = (await req.json()).prefixes.map((name) => `${path}/${name}`).filter(isMine);
           return json(200, wanted.filter((full) => files.delete(full)));

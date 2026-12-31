@@ -34,8 +34,20 @@ const capyPaws = (half) => both(put(32 - half, 0, paint('M-84 -40C-78 -62 -42 -7
 export const capySits = ({ holds = '', half = 32, showsPaws = true } = {}) => cat(2, -194) + capyEars() + shape(CAPY_BODY, CAPY.fur, THICK) + capyFace() + holds + (showsPaws ? capyPaws(half) : '');
 export const capyHead = () => put(0, 71, cat(2, -127) + put(0, 53, capyEars(), { size: 0.95 }) + shape(CAPY_HEAD, CAPY.fur, THICK) + put(0, 43, capyFace()));
 export const capyFlat = () => cat(2, -121) + put(0, 58, capyEars()) + shape(PANCAKE, CAPY.fur, THICK) + put(0, 43, capyFace()) + both(toes(-66, -5, CAPY.fur));
-export const capyNaps = () => cat(60, -120, 0.95) + shape('M-30 -88C10 -128 104 -128 128 -66C142 -24 128 1 96 1H-40Z', CAPY.fur, THICK) + stroke('M84 -56C62 -50 56 -24 68 -10', LINE, 3.2) + toes(92, -5, CAPY.fur)
-  + put(-46, 0, put(0, 53, capyEars(), { size: 0.95 }) + shape(CAPY_HEAD, CAPY.fur, THICK) + put(0, 43, capyFace())) + toes(-88, -4, CAPY.fur) + toes(-6, -4, CAPY.fur);
+const lyingEar = (x, y, turn) => put(x, y, oval(0, 0, 18, 17, CAPY.fur, THICK) + spot(-1, 0, 10.5, 9.5, CAPY.dark), { turn });
+const lyingFoot = (x, y, turn) => put(x, y, oval(0, 0, 14, 19, CAPY.fur, THICK) + stroke('M13 -6h-7M13 5h-7', LINE, 2.8), { turn });
+const lyingPaw = (x, y, turn) => put(x, y, shape('M-20 -9C-6 -14 15 -13 16 0C15 13 -6 14 -20 9', CAPY.fur, THICK) + stroke('M15 -4h-8M15 4h-8', LINE, 2.8), { turn });
+/** Capy lies on his side, with his head on the left. He can hug something between his paws. */
+export const capyLies = ({ hugs = '' } = {}) => cat(32, -146, 0.95) + lyingEar(-91, -112, 45) + lyingEar(-95, -14, -45) + lyingFoot(97, -89, -16) + lyingFoot(98, -37, 12)
+  + shape('M-112 -62C-112 -98 -86 -123 -50 -123C-28 -123 -14 -134 16 -135C66 -137 100 -108 100 -66C100 -23 70 0 28 0H-50C-88 0 -112 -26 -112 -62Z', CAPY.fur, THICK)
+  + put(-44, -61, put(0, 110, capyFace()), { size: 0.82, turn: -90 })
+  + (hugs ? put(29, -62, hugs, { size: 0.95, turn: -80 }) + lyingPaw(24, -96, 24) + lyingPaw(24, -26, -24) : lyingPaw(30, -84, 8) + lyingPaw(30, -40, -8));
+/** A short round leg that hangs down from x,y. */
+const hangingLeg = (x, y, turn) => put(x, y, paint('M-18 -18V6C-18 30 18 30 18 6V-18Z', CAPY.fur) + stroke('M-18 -8C-19 -2 -18 2 -18 6C-18 30 18 30 18 6C18 2 19 -2 18 -8M-6 23v-6M6 23v-6', LINE, THICK), { turn });
+/** Capy lies on a string that runs through 0,0. His head is tilted a little, and two short legs hang below the string. */
+export const capyHangs = () => cat(52, -116, 0.95) + put(-56, -45, put(0, 105, capyEars()), { size: 0.98, turn: -7 })
+  + shape('M-50 -116C-22 -116 -4 -107 20 -104C44 -102 58 -106 78 -99C112 -87 130 -56 126 -26C122 4 96 14 58 14H-72C-112 14 -138 -10 -137 -44C-136 -86 -96 -116 -50 -116Z', CAPY.fur, THICK)
+  + put(-58, -44, put(0, 104, capyFace()), { size: 0.92, turn: -7 }) + hangingLeg(4, 16, 4) + hangingLeg(82, 13, -12);
 export const capyFromBehind = () => catFromBehind(2, -198) + capyEars() + shape(CAPY_BODY, CAPY.fur, THICK) + stroke('M-10 -20Q0 -30 10 -20', LINE, 3.4);
 
 // ---------- the light capybara ----------
