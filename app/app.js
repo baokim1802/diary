@@ -886,7 +886,7 @@ async function start() {
   await data.loadCopies();
   await todos.start({
     client: data.db, name: TODO_NAME, report: problem,
-    links: [[`#/${PLACE.TODO}/${TODO.INBOX}`, 'Inbox'], [`#/${PLACE.TODO}/${TODO.STATS}`, 'Stats'], [`#/${PLACE.TODO}/${TODO.CHALLENGES}`, 'Challenges']],
+    links: [[`#/${PLACE.TODO}/${TODO.INBOX}`, 'Inbox'], [`#/${PLACE.TODO}/${TODO.CHALLENGES}`, 'Challenges'], [`#/${PLACE.TODO}/${TODO.STATS}`, 'Stats']],
     switcher: (month) => calendarSwitch(CALENDAR.TODO, month),
     changed: showEvents,
   }).catch(problem); // the diary opens without the to-dos too
