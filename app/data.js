@@ -13,6 +13,7 @@ import { fileMark } from './text.js';
 
 const { BOX } = store;
 const FETCH_AT_ONCE = 60; // changed pages in one request, so the address does not get too long
+const REQUESTS_AT_ONCE = 4; // a new device gets all pages, and one request after the other takes long
 const SETTINGS_ID = 'settings'; // what the settings are locked under, in place of an id
 const RECENT_ID = 'recent'; // the same for the pages you read last
 const SESSION_KEY = 'diary:session';
@@ -143,24 +144,36 @@ async function useSettings(row) {
   settingsVersion = row.version;
 }
 
-/** Fetches what changed on other devices. Returns true when there was something new. */
-export async function sync() {
+/** Fetches what changed on other devices. Returns true when there was something new. `tell` gets how many of the changed pages are here, and how many there are. */
+export async function sync(tell = () => {}) {
   try {
     const list = await db.select(TABLE.PAGES, 'select=id,version&order=id');
     const there = new Set(list.map((row) => row.id));
     const gone = [...pages.keys(), ...sealed.keys()].filter((id) => !there.has(id));
     const changed = list.filter((row) => known(row.id)?.version !== row.version).map((row) => row.id);
-    for (let at = 0; at < changed.length; at += FETCH_AT_ONCE) {
-      const rows = await db.select(TABLE.PAGES, `select=id,version,body&id=in.(${changed.slice(at, at + FETCH_AT_ONCE)})&order=id`);
-      const opened = await Promise.all(rows.map(openRow));
-      await store.change(BOX.PAGES, rows, []);
-      for (const page of opened) {
-        const before = pageOf(page.id)?.files ?? [];
-        await keep(page);
-        if (page.sealed && !secretKey) await dropCopies(before);
-        else await dropCopies(before.filter((old) => !pageOf(page.id).files.some((file) => file.id === old.id)));
+    const waiting = [...changed];
+    let done = 0;
+    let problem = null;
+    const work = async () => {
+      while (waiting.length && !problem) {
+        const wanted = waiting.splice(0, FETCH_AT_ONCE);
+        try {
+          const rows = await db.select(TABLE.PAGES, `select=id,version,body&id=in.(${wanted})&order=id`);
+          const opened = await Promise.all(rows.map(openRow));
+          await store.change(BOX.PAGES, rows, []);
+          for (const page of opened) {
+            const before = pageOf(page.id)?.files ?? [];
+            await keep(page);
+            if (page.sealed && !secretKey) await dropCopies(before);
+            else await dropCopies(before.filter((old) => !pageOf(page.id).files.some((file) => file.id === old.id)));
+          }
+          done += wanted.length;
+          tell(done, changed.length);
+        } catch (err) { problem = err; }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: REQUESTS_AT_ONCE }, work));
+    if (problem) throw problem;
     await store.change(BOX.PAGES, [], gone);
     for (const id of gone) { await dropCopies(pageOf(id)?.files ?? []); forget(id); }
 

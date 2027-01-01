@@ -872,6 +872,13 @@ async function refresh() {
   if (isNew && !writing && !$('#sheet').open && !document.activeElement.closest('[data-todo]')) await show();
 }
 
+/** Gets all pages on a new device, and says how far it is. Settings and the other buttons come after it. */
+async function getPages() {
+  const say = (text) => { main().innerHTML = `<p class="loading">${text}</p>`; };
+  say('Getting your pages…');
+  await data.sync((done, all) => say(`Getting your pages… ${done} of ${all}`));
+}
+
 async function start() {
   showTitle();
   await openDevice();
@@ -885,9 +892,8 @@ async function start() {
   }).catch(problem); // the diary opens without the to-dos too
   stayOpen();
   listen();
-  $('#header').hidden = false;
   navigator.storage?.persist?.(); // asks the browser not to clean up drafts
-  if (!data.pages.size) await data.sync();
+  try { if (!data.pages.size) await getPages(); } finally { $('#header').hidden = false; }
   if (!location.hash.startsWith('#/')) history.replaceState(null, '', '#/');
   await show();
   await refresh().catch(problem);
