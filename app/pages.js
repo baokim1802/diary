@@ -240,7 +240,7 @@ export function calendar(params) {
     const day = `${month}-${String(n).padStart(2, '0')}`;
     const here = list.filter((page) => page.date === day);
     const picture = here.map(firstPhoto).find(Boolean);
-    const inner = `<span class="side"><b>${n}</b><span>${signsOf(here)}</span></span>${here.length ? dayCard(here, picture) : ''}`;
+    const inner = `<span class="side"><b>${n}</b><span>${signsOf(here)}</span></span><span class="day-events" data-events="${day}"></span>${here.length ? dayCard(here, picture) : ''}`;
     const cls = `day ${flowerOf(day)} ${here.length ? 'busy' : ''} ${picture ? 'pictured' : ''} ${day === today() ? 'today' : ''} ${day > today() ? 'future' : ''}`;
     const label = `${showDay(day)}, ${here.length ? plural(here.length, 'page') : 'write a page'}`;
     cells.push(`<a class="${cls}" href="${here.length ? dayLink(here[0]) : `#/write?date=${day}`}" aria-label="${label}">${inner}</a>`);

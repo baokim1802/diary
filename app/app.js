@@ -16,6 +16,7 @@ import { ask, closeSheet, esc, field, hideToast, openSheet, plural, toast } from
 import { fromWriting, toWriting } from './text.js';
 import { VIEW as TODO } from './todo-rules.js';
 import * as todos from './todo-ui.js';
+import { eventNames } from './todo-views.js';
 import { followKeyboard, isTyping } from './typing.js';
 import { calendarSwitch, diaryTitle } from './ui.js';
 import * as where from './where.js';
@@ -97,6 +98,7 @@ async function show() {
   }[place];
   if (place === PLACE.WRITE) { if (!await startWriting(id, params)) return; } else main().innerHTML = (html ?? (() => pages.home(params, usual)))();
   todos.draw();
+  showEvents();
   document.body.classList.toggle('night', Boolean($('.gate, .new-years, .new-year-page')) || Boolean(writing && isSecret(writing.page)));
   main().scrollTop = 0;
   const current = { [PLACE.PAGE]: PLACE.DIARY, [PLACE.NEW_YEAR]: PLACE.DIARY, [PLACE.DAY]: PLACE.CALENDAR }[place] ?? place;
@@ -842,6 +844,19 @@ function listen() {
   window.addEventListener('online', () => refresh().catch(problem));
 }
 
+const MAX_EVENTS = 2; // on one day of the calendar. After them stands how many more there are
+/** Puts the events on the days of the calendar of the diary. */
+function showEvents() {
+  for (const el of document.querySelectorAll('[data-events]')) {
+    el.innerHTML = eventNames(el.dataset.events);
+    const all = [...el.children];
+    const more = all.slice(MAX_EVENTS);
+    for (const one of more) one.hidden = true;
+    el.dataset.more = more.length ? `+${more.length}` : '';
+    el.closest('.day').ariaDescription = all.map((one) => one.textContent).join(', ');
+  }
+}
+
 /** Shows the to-dos around the day that you chose for the page. */
 function showNotes(day) {
   const notes = $('.write-page [data-todo]');
@@ -866,6 +881,7 @@ async function start() {
     client: data.db, name: TODO_NAME, report: problem,
     links: [[`#/${PLACE.TODO}/${TODO.SOMEDAY}`, 'Someday'], [`#/${PLACE.TODO}/${TODO.STATS}`, 'Stats']],
     switcher: (month) => calendarSwitch(CALENDAR.TODO, month),
+    changed: showEvents,
   }).catch(problem); // the diary opens without the to-dos too
   stayOpen();
   listen();
