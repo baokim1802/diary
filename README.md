@@ -82,6 +82,14 @@ It needs an API key from [platform.claude.com](https://platform.claude.com): **S
 The key is locked like your pages. When you press the button, the text (or the part you selected) and your list of words go straight from your device to
 Anthropic, not through Supabase. By its [policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) they are normally deleted within 30 days, with some exceptions.
 
+### 6. Linux computer (optional)
+
+`npm run app` puts **My Diary** in the app menu. It opens in a window of its own, and its files come from this computer and not from the website. It needs Google Chrome, but Chrome itself does not have to be open.
+
+- It counts as a new device: sign in, type the diary code, and choose a passcode
+- **A new version:** run `npm run app` again, then close the app and open it again. Do the same after you move this folder or install another Node
+- **Remove it:** delete `~/.local/share/applications/my-diary.desktop` and the folder `~/.local/share/my-diary`. That folder has the sign-in and what was not sent yet
+
 ## Good to know
 
 - **Save a backup** makes a zip with readable pages and photos. It needs internet, so that nothing is missing. It is not locked, so keep it in a safe place. New Year pages are in it only while New Year is open. Unpacked, it can be imported again.
@@ -95,6 +103,7 @@ Anthropic, not through Supabase. By its [policy](https://privacy.claude.com/en/a
 | Command | What it does |
 |---|---|
 | `npm start` | Build the site and open it at http://localhost:4344 |
+| `npm run app` | Put the app in the app menu of this Linux computer, or update it there |
 | `npm run dev` | The whole app with a local test database in Docker. Nothing reaches your real diary |
 | `npm test` | Tests of the lock, the import and the database (needs Docker) |
 | `npm run build` | Build the site into `dist/` |
@@ -118,6 +127,7 @@ app/                  the website
   map.js, places.js   the map, and the names and addresses of places; world.js and cities.js are its outlines and cities
 supabase/schema.sql   tables and privacy rules; safe to run again. todo.sql has the ones for the to-dos, a copy from the to-do app
 scripts/build.js      builds dist/
+scripts/desktop.js    puts the app in the app menu of a Linux computer, and opens it
 scripts/make-map.js   makes world.js and cities.js again from newer data
 scripts/make-animals.js  draws the pictures of the animal themes (app/capybara-*.svg, app/raccoon-*.svg, app/red-panda-*.svg)
   animal-parts.js     the capybaras, the raccoon and the red panda
