@@ -89,7 +89,7 @@ async function show() {
     [PLACE.PAGE]: () => { const page = data.pages.get(id); return page ? pages.diary(pages.monthOfPage(page), page, chosenView(), from) : pages.diary(null, null, chosenView()); },
     [PLACE.DAY]: () => (isDay(id) ? pages.dayPage(id, from) : calendar(params)),
     [PLACE.CALENDAR]: () => calendar(params),
-    [PLACE.TODO]: () => todoScreen([TODO.SOMEDAY, TODO.STATS].includes(id) ? id : TODO.WEEK),
+    [PLACE.TODO]: () => todoScreen([TODO.INBOX, TODO.STATS].includes(id) ? id : TODO.WEEK),
     [PLACE.MAP]: map.screen,
     [PLACE.SEARCH]: () => pages.search(params),
     [PLACE.CHECK]: pages.check,
@@ -879,7 +879,7 @@ async function start() {
   await data.loadCopies();
   await todos.start({
     client: data.db, name: TODO_NAME, report: problem,
-    links: [[`#/${PLACE.TODO}/${TODO.SOMEDAY}`, 'Someday'], [`#/${PLACE.TODO}/${TODO.STATS}`, 'Stats']],
+    links: [[`#/${PLACE.TODO}/${TODO.INBOX}`, 'Inbox'], [`#/${PLACE.TODO}/${TODO.STATS}`, 'Stats']],
     switcher: (month) => calendarSwitch(CALENDAR.TODO, month),
     changed: showEvents,
   }).catch(problem); // the diary opens without the to-dos too
