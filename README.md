@@ -44,6 +44,7 @@ they were saved. The lock does not protect against:
 - another website on the same address. All sites under `<you>.github.io` share one storage in the browser, so their code could reach the locked diary on your device, and read it while it is open. A free GitHub organization gives the diary its own address
 - a lost device where the diary was open. It closes after 15 minutes, but from then on only the passcode protects it. Changing the diary code does not change that
 - your position, when you press **Use my location** at a place whose address is not known. OpenStreetMap gets it, with the address of your website, but no words from the diary. Nothing is sent when the diary looks by itself
+- the address of a YouTube playlist, when a challenge in the to-dos has one and its videos are not known yet. YouTube gets it from the app by itself, with the address of your website, but no words from the diary or the to-dos
 - text you send with **Fix dictation**, which is read by the service that corrects it (below)
 
 ## Set it up
