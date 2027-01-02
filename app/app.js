@@ -99,7 +99,7 @@ async function show() {
   if (place === PLACE.WRITE) { if (!await startWriting(id, params)) return; } else main().innerHTML = (html ?? (() => pages.home(params, usual)))();
   todos.draw();
   showEvents();
-  document.body.classList.toggle('night', Boolean($('.gate, .new-years, .new-year-page')) || Boolean(writing && isSecret(writing.page)));
+  document.body.classList.toggle('in-new-year', Boolean($('.gate, .new-years, .new-year-page')) || Boolean(writing && isSecret(writing.page)));
   main().scrollTop = 0;
   const current = { [PLACE.PAGE]: PLACE.DIARY, [PLACE.NEW_YEAR]: PLACE.DIARY, [PLACE.DAY]: PLACE.CALENDAR }[place] ?? place;
   $('#nav').innerHTML = NAV.map(([path, name]) => `<a href="#/${path}" ${path === current ? 'aria-current="page"' : ''}>${name}</a>`).join('');
@@ -145,7 +145,7 @@ async function closeNewYear() {
   data.closeNewYear();
   dropPhotos();
   fixed = null;
-  if (document.body.classList.contains('night')) await show();
+  if (document.body.classList.contains('in-new-year')) await show();
 }
 
 // ---------- closing by itself ----------
@@ -845,15 +845,17 @@ function listen() {
 }
 
 const MAX_EVENTS = 2; // on one day of the calendar. After them stands how many more there are
-/** Puts the events on the days of the calendar of the diary. */
+/** Puts the events on the days of the calendar of the diary, and on the open page. A page has room for all of them. */
 function showEvents() {
   for (const el of document.querySelectorAll('[data-events]')) {
     el.innerHTML = eventNames(el.dataset.events);
+    const cell = el.closest('.day');
+    if (!cell) continue;
     const all = [...el.children];
     const more = all.slice(MAX_EVENTS);
     for (const one of more) one.hidden = true;
     el.dataset.more = more.length ? `+${more.length}` : '';
-    el.closest('.day').ariaDescription = all.map((one) => one.textContent).join(', ');
+    cell.ariaDescription = all.map((one) => one.textContent).join(', ');
   }
 }
 

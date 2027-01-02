@@ -28,7 +28,7 @@ const photo = (file, cls = '') => `<span class="photo ${cls} ${file.shown ? 'siz
 function memory(page, day) {
   const years = yearOf(day) - yearOf(page.date);
   const picture = firstPhoto(page);
-  return `<a class="memory ${flowerOf(page.id)}" href="${pageLink(page)}"><small class="ago">${plural(years, 'year')} ago</small>
+  return `<a class="memory ${flowerOf(page.id)}" href="${pageLink(page)}"><small class="ago">${years ? `${plural(years, 'year')} ago` : 'Today'}</small>
     <strong>${showDay(page.date)}</strong><span class="line">${signs(page)} ${titleOf(page)}</span>
     ${picture ? photo(picture) : ''}<p>${snippet(page.text)}</p></a>`;
 }
@@ -56,19 +56,21 @@ function garden(pages) {
 
 export function home(params, drafts) {
   const day = isDay(params.get('day')) ? params.get('day') : today();
-  const { isExact, list } = data.onThisDay(day);
+  const { isExact, list: others } = data.onThisDay(day);
   const go = (count) => `#/?day=${addDays(day, count)}`;
   const isToday = day === today();
   const pages = data.past();
   const unknown = data.undated().length;
-  const written = pages.filter((page) => page.date === today());
+  const written = pages.filter((page) => page.date === today()).toReversed();
+  const begun = written[0] ?? drafts.find((draft) => draft.page.date === today())?.page; // a page for today that is not saved yet counts too
+  const list = isToday ? [...written, ...others] : others;
   const title = isToday ? 'On this day' : showDay(day, { day: 'numeric', month: 'long' });
   return `<div class="page home">
     <div class="hello"><div><small>${isToday ? 'Today is' : 'Looking back at'}</small><h1>${showDay(day)}</h1></div>
-      ${written.length ? `<a class="btn" href="${pageLink(written.at(-1))}">Read today's page</a>` : ''}<a class="btn primary" href="#/write">Write today</a></div>
+      <a class="btn primary" href="#/write${begun ? `/${begun.id}` : ''}">Write today</a></div>
     ${drafts.length ? `<p class="notice">You have ${plural(drafts.length, 'page')} that ${drafts.length === 1 ? 'is' : 'are'} not saved yet. ${drafts.map((d) => `<a href="#/write/${d.page.id}">${d.page.date ? showDay(d.page.date, SHORT_DAY) : 'Go on writing'}</a>`).join(', ')}</p>` : ''}
     ${unknown ? `<p class="notice">${plural(unknown, 'old page')} ${unknown === 1 ? 'needs' : 'need'} a date. <a href="#/check">Choose ${unknown === 1 ? 'it' : 'them'}</a></p>` : ''}
-    <div class="parts"><section class="past"><header><h2>${title}</h2><span>${isExact || !list.length ? '' : 'Nothing on this very day, so here are the days around it'}</span>
+    <div class="parts"><section class="past"><header><h2>${title}</h2><span>${isExact || !others.length ? '' : 'Nothing on this day in other years, so here are the days around it'}</span>
       <button class="link" data-do="more-memories" hidden>More</button>${arrow('back', go(-1), 'The day before')}${isToday ? '' : '<a class="link" href="#/">Today</a>'}${arrow('next', go(1), 'The day after')}</header>
       ${list.length ? `<div class="memories">${list.slice(0, MAX_MEMORIES).map((page) => memory(page, day)).join('')}</div>` : empty(pages.length ? 'No pages from this time of the year yet.' : 'Your diary is empty. Write the first page, or import your old diary in Settings.')}</section>
     ${pages.length ? `<section class="lately"><header><h2>Latest pages</h2><button class="link" data-do="random">Open a random page</button></header>
@@ -140,7 +142,7 @@ const returnLink = (from) => (from ? `<a class="return" href="${esc(from.hash)}"
 /** An open page. `before` and `after` are the pages for its arrows, and `linkTo` makes their addresses. */
 function paper(page, { view, from, before, after, linkTo = pageLink }) {
   return `<article class="paper" data-id="${page.id}"><header><div class="turn">${viewButtons(page.id, view, page.date && monthKey(page.date))}${before ? arrow('back', linkTo(before), 'The page before') : ''}${after ? arrow('next', linkTo(after), 'The next page') : ''}</div>
-    <h1>${returnLink(from)}${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${page.date ? placeLink(page) : esc(page.origin.folder)}</p>${pageButtons(page)}</header>
+    <h1>${returnLink(from)}${page.date ? showDay(page.date) : esc(page.origin.name)}</h1><p class="line">${signs(page)} ${page.date ? placeLink(page) : esc(page.origin.folder)}</p>${pageButtons(page)}${page.date ? `<p class="page-events" data-events="${page.date}"></p>` : ''}</header>
     ${page.date ? '' : '<p class="notice">The day of this page is not known. <a href="#/check">Choose it</a></p>'}
     ${wordsOf(page)}
     <footer><small>${plural(countWords(page.text), 'word')}</small></footer></article>`;
