@@ -1,5 +1,7 @@
 // Names and limits used by the website, the tests and the build.
 
+import { STYLE } from './text.js';
+
 export const TABLE = { VAULT: 'diary_vault', PAGES: 'diary_pages', SETTINGS: 'diary_settings' };
 export const BUCKET = 'diary-files';
 
@@ -17,6 +19,9 @@ export const EXTENSION = { [FILE_TYPE.JPEG]: 'jpeg', [FILE_TYPE.PNG]: 'png', [FI
 export const isSecret = (page) => page.year !== null;
 export const YEAR = { MIN: 1900, MAX: 2100 };
 export const MIN_WORD = 6; // letters or digits in the secret word and in the passcode
+
+/** The colors for highlight and text until you choose your own. */
+export const START_COLOR = { [STYLE.HIGHLIGHT]: '#ffe08f', [STYLE.COLOR]: '#c8102e' };
 
 /** The title of the diary until you choose another one, and the short one that a phone always shows. */
 export const TITLE = { DEFAULT: 'My Diary', PHONE: 'Diary', MAX_LETTERS: 30 };

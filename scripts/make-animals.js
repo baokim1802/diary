@@ -65,10 +65,17 @@ const whole = (draw, size, x = 64) => () => bold(SMALL, () => put(x, 124, draw()
 const food = (draw, size, y = 66, turn = 0) => () => put(64, y, draw(), { size, turn });
 const potted = (draw, size = 1.35) => () => put(64, 122, draw(), { size });
 
+/** The horizontal line in a page: a string with only snacks, which hang from its low and its high parts. */
+function vine(look, line, light, snacks) {
+  const string = 'M0 6Q30 10 60 6T120 6T180 6T240 6T300 6T360 6';
+  save(`vine-${look}`, 360, 24, bold(1.5, () => snacks.map((draw, i) => put(60 * i + 30, i % 2 ? 11 : 15, draw(), { size: 0.27 })).join('')) + straight(string, line, 3.4) + straight(string, light, 1.4));
+}
+
 /** Animals and plants on a string, with snacks that hang from it. The left and right ends fit together. */
 function garland(look, line, light, animals, snacks, plants) {
   const string = 'M0 30Q30 34 60 30T120 30T180 30T240 30T300 30T360 30T420 30T480 30T540 30T600 30T660 30T720 30';
   const step = 720 / animals.length;
+  vine(look, line, light, snacks);
   save(`${look}-garland`, 720, 46, bold(1.5, () => snacks.map((draw, i) => put(step * (i + 1) - 14, 37, draw(), { size: 0.27 })).join('')) + straight(string, line, 3.4) + straight(string, light, 1.4)
     + bold(1.5, () => animals.map((draw, i) => put(step * i + step / 2, 31, draw(), { size: 0.2, flip: i % 2 === 1 }) + put(step * i + (i ? 0 : 14), 31, plants[i](), { size: 0.27 })).join('')));
 }

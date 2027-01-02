@@ -13,7 +13,10 @@ A diary for the web and iPhone that only you can read. Every page and photo is l
 - **Address:** each page has its own address. A new page starts with the address of the last page before it when that is at the same place, or else with the one you used most there. The field opens a list of the addresses you used at the place, and you can type a new one. An address that you typed or chose stays when you change the location. On a page you see it when you point at the place, or tap it on a phone. Press the place, or tap it again, to open it in **Map**. **Map** has all addresses of a place, where you can change or remove one on all of its pages at once. Older pages without an address show the one their place had, and you can remove it from only those. Addresses are locked like your pages and only leave your device when you press **Open in Google Maps** in **Map**
 - **Search:** without accents "mua" finds mưa, mùa and mua. With accents "mưa" finds only mưa
 - **Photos:** press one to see it large. Drag its corner to change its size on the page
-- **Write:** location, address, weather, mood, photos, and favorites. The events and to-dos around that day are beside the text, or below it on a phone. What you type is kept on the device at once, also without internet, until you press Save. While you type on a phone, only the text and Save are on the screen; press ✓ above the keyboard to see the rest again
+- **Write:** location, address, weather, mood, photos, and favorites. The events and to-dos around that day are beside the text, or below it on a phone. What you type is kept on the device at once, also without internet, until you press Save. While you type on a phone, only the text, the style buttons and Save are on the screen; press ✓ above the keyboard to see the rest again
+- **Styles:** buttons above the page for **bold**, *italic*, underline, strikethrough, highlight, text color, hidden words, code, and a horizontal line: the vine of the Roses theme, or a string with snacks in the animal themes. Select words and press one, and press it again to take the style away. Without a selection it is the word at the cursor, or what you type next. The round button beside highlight and text color opens a color picker for any color; each device keeps your last ones. You see the styles while you write. Copied text keeps them when you paste it here again, and text from elsewhere comes in without its look
+- **Times:** a time at the start of a line, such as `12:39am:` or `9h tối`, is shown on a small sky: night, sunrise, day or sunset. You type it as always, and the saved text stays the same. It needs am, pm, or sáng, trưa, chiều, tối, đêm or khuya: `9:30` alone stays as it is, because it can be morning or evening
+- **Hidden words:** a moving cloud covers them on the page until you press it, and covers them again when you press once more. Lists, previews and the calendar show ••• in their place. Search finds the page, but does not show the words. You can read them in **Write**, on pale dots, and in a backup, and they have no lock of their own: whoever has the diary open can press them
 - **Words and Fix dictation:** (on a phone the list opens from **My words** in Write) a list of names and words that dictation gets wrong, and a button that corrects the text with it. You see each change before you use it
 - **Letters to yourself:** a page can have a day that is still to come. It stays out of "Latest pages" until then
 - **New Year:** a category of its own for the page you write once a year, one envelope for each year. It opens only with a secret word, and its pages are never in the calendar, the search or the other lists. You find it below the years in **Diary**. Old ones get there with the import, while New Year is open
@@ -99,6 +102,23 @@ Anthropic, not through Supabase. By its [policy](https://privacy.claude.com/en/a
 - When two devices change the same page, the second one can keep both.
 - Signing out removes the diary and the to-dos from the device.
 
+## Marks in the text
+
+The text is saved with these marks, and a backup shows them. You can type them too; they turn into the style when you save.
+
+| You type | The page shows |
+|---|---|
+| `**words**` | bold (Ctrl+B) |
+| `_words_` | italic (Ctrl+I). Some handwriting fonts have no slanted letters |
+| `++words++` | underline (Ctrl+U) |
+| `~~words~~` | strikethrough (Ctrl+Shift+X) |
+| `==words==` or `=={#ffe08f}words==` | highlight, in the color of the theme or your own (Ctrl+Shift+H) |
+| `%%{#c8102e}words%%` | text in your own color |
+| <code>&#124;&#124;words&#124;&#124;</code> | hidden until you press it (Ctrl+Shift+P) |
+| `` `words` `` | code (Ctrl+Shift+M). For more lines, put ```` ``` ```` on a line above and below them |
+| `---` on a line of its own | the horizontal line |
+| `- words` | a list |
+
 ## Commands
 
 | Command | What it does |
@@ -123,6 +143,9 @@ app/                  the website
   todo*               the to-dos. Copies from the to-do app: change them there
   parts.js, looks.js, dates.js, boxes.js, sign-in.js  small parts that the to-do app has copies of
   fonts.css           the fonts, and which one each choice in Settings uses
+  text.js, marks.js   the marks for bold and the other styles: showing them, and changing them with the style buttons
+  times.js            the time at the start of a line, and the sky for each hour
+  editor.js           the text box of Write, which shows the styles while you type
   typing.js           the plain view above the keyboard while you type on a phone
   where.js            the Location and Address fields: their lists, and where you are now
   map.js, places.js   the map, and the names and addresses of places; world.js and cities.js are its outlines and cities
@@ -130,12 +153,13 @@ supabase/schema.sql   tables and privacy rules; safe to run again. todo.sql has 
 scripts/build.js      builds dist/
 scripts/desktop.js    puts the app in the app menu of a Linux computer, and opens it
 scripts/make-map.js   makes world.js and cities.js again from newer data
-scripts/make-animals.js  draws the pictures of the animal themes (app/capybara-*.svg, app/raccoon-*.svg, app/red-panda-*.svg)
+scripts/make-animals.js  draws the pictures of the animal themes (app/capybara-*.svg, app/raccoon-*.svg, app/red-panda-*.svg, and their lines app/vine-*.svg)
   animal-parts.js     the capybaras, the raccoon and the red panda
   snacks.js           the snacks and small things that all animal themes share
   plants.js           the cactus and succulents that all animal themes share
   pencil.js           the shaky pencil line
-scripts/make-signs.js  draws the signs for the weather and the mood (app/sign-*.svg), and the ears or leaves that each theme puts on the moods (app/*-ears.svg)
+scripts/make-signs.js  draws the signs for the weather and the mood (app/sign-*.svg), the sky of a time (app/sky-*.svg), and the ears or leaves that each theme puts on the moods (app/*-ears.svg)
+scripts/make-marks.js  draws the vine of the Roses theme (app/vine-rose.svg) and the dots over hidden words (app/veil.svg)
 scripts/make-icons.js  draws the app icon, capy's face (app/icon-*.png)
 tests/                tests, and a local stand-in for Supabase
 ```

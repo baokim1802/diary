@@ -1,6 +1,7 @@
 // Small building blocks shared by the pages of the diary.
 import { esc, field } from './parts.js';
 import { hasPlace } from './places.js';
+import { STYLE, lettersOn } from './text.js';
 import { CALENDAR, MIN_WORD, MOOD_LABEL, TITLE, VIEW, WEATHER_LABEL } from './rules.js';
 
 const VIEW_BUTTON = {
@@ -25,6 +26,28 @@ export const diaryTitle = (title) => `<span class="not-on-phone">${esc(title)}</
 
 /** The title of a page as HTML. A place gets a pin. */
 export const titleOf = (page) => (hasPlace(page) ? `<span class="place"><span>${esc(page.title)}</span></span>` : esc(page.title));
+
+// ---------- the buttons for the style of the text ----------
+
+const icon = (path) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${path}"/></svg>`;
+const STYLE_BUTTON = {
+  [STYLE.BOLD]: ['<b>B</b>', 'Bold (Ctrl+B)'],
+  [STYLE.ITALIC]: ['<i>I</i>', 'Italic (Ctrl+I)'],
+  [STYLE.UNDERLINE]: ['<u>U</u>', 'Underline (Ctrl+U)'],
+  [STYLE.STRIKE]: ['<s>S</s>', 'Strikethrough (Ctrl+Shift+X)'],
+  [STYLE.HIGHLIGHT]: ['<mark>A</mark>', 'Highlight (Ctrl+Shift+H)'],
+  [STYLE.COLOR]: ['<span>A</span>', 'Text color'],
+  [STYLE.HIDDEN]: [icon('M1.5 8s2.4-4.2 6.5-4.2S14.5 8 14.5 8s-2.4 4.2-6.5 4.2S1.5 8 1.5 8zM2.5 14l11-12'), 'Hide until pressed (Ctrl+Shift+P)'],
+  [STYLE.CODE]: [icon('M5 4 1.5 8 5 12M11 4l3.5 4L11 12M9.2 2.8 6.8 13.2'), 'Code (Ctrl+Shift+M)'],
+};
+const COLOR_LABEL = { [STYLE.HIGHLIGHT]: 'Choose the highlight color', [STYLE.COLOR]: 'Choose the text color' };
+/** The look of a style button with a color. */
+export const chosenStyle = (color) => `--chosen: ${color}; --letters: ${lettersOn(color)}`;
+/** `colors` has the color you chose last for highlight and for text. */
+export const styleButtons = (colors) => `<div class="styles" role="group" aria-label="Style of the text">${Object.entries(STYLE_BUTTON).map(([style, [sign, label]]) => {
+  const button = `<button type="button" class="${style}" data-do="style" data-style="${style}" aria-label="${label}" title="${label}">${sign}</button>`;
+  return colors[style] ? `<span class="with-color" style="${chosenStyle(colors[style])}">${button}<input type="color" data-color="${style}" value="${colors[style]}" aria-label="${COLOR_LABEL[style]}" title="${COLOR_LABEL[style]}"></span>` : button;
+}).join('')}<button type="button" data-do="add-line" aria-label="Horizontal line" title="Horizontal line">${icon('M1 8q1.75-3 3.5 0T8 8t3.5 0T15 8')}</button></div>`;
 
 // ---------- form fields ----------
 

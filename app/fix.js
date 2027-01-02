@@ -25,7 +25,7 @@ Correct:
 
 Keep:
 - The speaker's own words, order, tone, slang and small words such as "nha" and "á". Never summarize, add, remove, translate or make it more formal.
-- Line breaks, marks such as **bold**, and places such as [photo 1], exactly as they are.
+- Line breaks, marks such as **bold**, ++underline++, ||hidden||, %%{#c8102e}color%%, \`code\` and ---, and places such as [photo 1], exactly as they are.
 - Anything you are not sure about.
 
 The list of words has names and terms the speaker uses, sometimes with how the dictation writes them. When something in the text sounds like a word on the list and fits the sentence, use the spelling of the list.

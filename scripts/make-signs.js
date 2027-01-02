@@ -1,11 +1,12 @@
-// Draws the signs for the weather and the mood into app/, and the ears that each theme puts on the moods. Run it again after you change a drawing.
+// Draws the signs for the weather, the mood and the time of the day into app/, and the ears that each theme puts on the moods. Run it again after you change a drawing.
 //   node scripts/make-signs.js
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOOK } from '../app/looks.js';
 import { MOOD, WEATHER } from '../app/rules.js';
-import { CREAM, DARK, both, oval, paint, picture, put, rod, shape, spot, stroke } from './pencil.js';
+import { SKY } from '../app/times.js';
+import { CREAM, DARK, LINE, both, oval, paint, picture, put, rod, shape, spot, stroke } from './pencil.js';
 
 const APP = fileURLToPath(new URL('../app/', import.meta.url));
 const SIZE = 64;
@@ -32,6 +33,16 @@ const weather = {
   [WEATHER.HEAVY_RAIN]: rainCloud(DARK_CLOUD) + stroke('M16 43L11 56M27 43L21 60M38 43L32 60M49 43L44 56', '#4f93c4', 4.6),
   [WEATHER.THUNDER]: rainCloud(DARK_CLOUD) + drop(14, 50, 0.6) + drop(51, 50, 0.6) + shape('M34 29L23 46H31L27 60L43 41H35L40 29Z', '#ffd04f', 3.4),
   [WEATHER.COLD]: put(32, 32, rod(ARMS, '#a8dcf0', 5) + TWIGS),
+};
+
+// ---------- the sky behind a time. In the day it has the sun of the weather ----------
+
+const star = shape('M0 -10L3 -3.4L10 -3L4.6 1.8L6.4 9L0 5L-6.4 9L-4.6 1.8L-10 -3L-3 -3.4Z', '#ffd873', EDGE);
+const halfSun = (fill) => shape('M-23 0C-23 -31 23 -31 23 0Z', fill, EDGE);
+const sky = {
+  [SKY.NIGHT]: put(30, 33, shape('M4 -26C-16 -27 -28 -13 -26 3C-24 20 -6 29 9 24C17 21 22 16 24 10C12 15 0 10 -3 -2C-5 -12 -2 -20 4 -26Z', '#ffe7a0', EDGE) + stroke('M-20 0Q-16.5 4 -13 0', DARK, 3.4) + stroke('M-10 13Q-6 16 -3 12', DARK) + spot(-17, 8, 3.6, 2.4, '#f7a37c')) + put(50, 17, star, { size: 0.95 }),
+  [SKY.SUNRISE]: put(32, 50, [-68, -34, 0, 34, 68].map((turn) => put(0, 0, stroke('M0 -31V-38', '#f0a030', 5.4), { turn })).join('') + halfSun('#ffd873') + both(spot(8, -10, 2.8, 3.6, DARK)) + stroke('M-4 -6Q0 -2 4 -6', DARK)) + stroke('M3 51H61', LINE, EDGE),
+  [SKY.SUNSET]: put(32, 43, halfSun('#f79a6b') + both(stroke('M5 -10Q9 -6 13 -10', DARK, 3.2)) + stroke('M-3 -5Q0 -2 3 -5', DARK, 2.8)) + stroke('M32 6V11M9 15L13 19M55 15L51 19', '#f08a5a', 4.6) + shape('M4 43Q11 37 18 43Q25 49 32 43Q39 37 46 43Q53 49 60 43V53Q46 60 32 57Q18 60 4 53Z', '#8cc3e0', EDGE),
 };
 
 // ---------- the moods ----------
@@ -63,4 +74,5 @@ const ears = {
 };
 
 for (const [name, art] of Object.entries({ ...weather, ...mood })) save(`sign-${name}`, art);
+for (const [name, art] of Object.entries(sky)) save(`sky-${name}`, art);
 for (const [name, art] of Object.entries(ears)) save(name, put(32, 36, both(art)));

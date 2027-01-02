@@ -5,8 +5,8 @@ import { CALENDAR, MIN_WORD, MOOD_LABEL, VIEW, WEATHER_LABEL, YEAR, isSecret, is
 import { MAX_ADDRESS, MAX_PLACE, hasPlace, isPlaceName, isSamePlace, tidy } from './places.js';
 import { arrow, empty, esc, field, flowerOf, plural } from './parts.js';
 import { VIEW as TODO } from './todo-rules.js';
-import { bare, countWords, filesIn, find, snippet, toHtml, toWriting } from './text.js';
-import { calendarButton, calendarSwitch, choice, signs, signsOf, titleOf, viewButtons, wordField } from './ui.js';
+import { bare, countWords, filesIn, find, preview, snippet, toHtml } from './text.js';
+import { calendarButton, calendarSwitch, choice, signs, signsOf, styleButtons, titleOf, viewButtons, wordField } from './ui.js';
 
 const MAX_FOUND = 100;
 const MAX_TITLE = 120; // letters, for a New Year page and for old pages with a sentence as their title
@@ -228,7 +228,7 @@ function namesOf(here) {
 
 /** What stands beside the number on a day with pages: a photo or the first words, and the places in the corner. */
 function dayCard(here, picture) {
-  const text = here.map((page) => bare(page.text)).find(Boolean) ?? '';
+  const text = here.map((page) => preview(page.text)).find(Boolean) ?? '';
   return `${picture ? photo(picture, 'fill') : `<span class="first-words">${esc(text.slice(0, FIRST_WORDS))}</span>`}${namesOf(here)}`;
 }
 
@@ -316,12 +316,13 @@ const whereFields = (title, address) => `<div class="where">${combo('Location', 
   <button type="button" class="btn" data-do="find-me">Use my location</button><small id="where-note" role="status"></small>
   ${combo('Address', 'address', { value: address, max: MAX_ADDRESS, what: 'the addresses you used here' })}<small id="address-note" role="status">${esc(addressNote(title, address))}</small></div>`;
 
-export function write({ page, version }) {
+/** `colors` has the colors for the style buttons. */
+export function write({ page, version }, colors) {
   const secret = isSecret(page);
-  const form = `<form class="${secret ? 'page ' : ''}writing" data-form="write"><header><h1>${secret ? 'New Year' : version ? 'Edit' : 'Write'}</h1><p id="saved" role="status"></p><button type="button" class="btn" data-do="discard">${version ? 'Undo changes' : 'Throw away'}</button><button class="btn primary">Save</button></header>
+  const form = `<form class="${secret ? 'page ' : ''}writing" data-form="write"><header><h1>${secret ? 'New Year' : version ? 'Edit' : 'Write'}</h1><p id="saved" role="status"></p><button type="button" class="btn" data-do="discard">${version ? 'Undo changes' : 'Throw away'}</button><button class="btn primary">Save</button>${styleButtons(colors)}</header>
     <div class="facts ${secret ? 'with-year' : ''}">${secret ? yearField(page.year) : ''}${field(secret ? 'Written on' : 'Day', 'date', { type: 'date', value: page.date ?? '', required: !secret })}${secret ? field('Title', 'title', { value: page.title, attrs: `maxlength="${MAX_TITLE}" autocomplete="off"` }) : whereFields(page.title, data.book().ofPage(page))}
       ${secret ? choice('Mood', 'mood', MOOD_LABEL, page.mood) : `<div class="all-signs">${choice('Weather', 'weather', WEATHER_LABEL, page.weather)}${choice('Mood', 'mood', MOOD_LABEL, page.mood)}</div>`}</div>
-    <textarea name="text" aria-label="Text" autocomplete="off" placeholder="${secret ? 'Năm mới…' : 'Hôm nay…'}">${esc(toWriting(page.text, page.files))}</textarea>
+    <div class="text" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Text" data-placeholder="${secret ? 'Năm mới…' : 'Hôm nay…'}"></div>
     <div id="strip">${strip(page.files)}</div>
     <div class="tools"><label class="btn">Add photos<input type="file" id="add-files" accept="image/*,audio/mpeg" multiple hidden></label><button type="button" class="btn" data-do="fix">Fix dictation</button><button type="button" class="btn" data-do="undo-fix" hidden>Undo the fix</button><a class="link" href="#/words">My words</a></div></form>`;
   return secret ? form : `<div class="page write-page">${form}${notes(page.date ?? today())}</div>`;

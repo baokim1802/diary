@@ -5,43 +5,41 @@ const SMALL_SCREEN = '(max-width: 800px), (max-height: 500px)';
 const MIN_KEYBOARD = 150; // pixels: anything lower is only the bar that a real keyboard shows
 const view = window.visualViewport; // the part of the page that the keyboard leaves free
 
-const textBox = () => document.querySelector('.writing textarea');
-export const isTyping = () => document.body.classList.contains(TYPING);
+const textBox = () => document.querySelector('.writing .text');
+const isTyping = () => document.body.classList.contains(TYPING);
 const isKeyboardOpen = () => document.documentElement.clientHeight - view.height * view.scale > MIN_KEYBOARD;
 
-/** Scrolls the text so that the line you are on is in view. A copy of the box with the text up to there tells how far down that line is. */
+/** Scrolls the text so that the line you are on is in view. */
 function showLine(box) {
-  const copy = box.cloneNode();
-  copy.value = box.value.slice(0, box.selectionEnd);
-  box.after(copy);
-  const style = getComputedStyle(copy);
-  copy.style.cssText = 'flex: none; height: 0; min-height: 0';
-  const bottom = copy.scrollHeight - parseFloat(style.paddingBottom);
-  copy.remove();
-  const top = bottom - parseFloat(getComputedStyle(box).lineHeight);
-  if (top < box.scrollTop || bottom > box.scrollTop + box.clientHeight) box.scrollTop = top - box.clientHeight / 2;
+  const { focusNode } = getSelection();
+  if (!box.contains(focusNode)) return;
+  const range = document.createRange();
+  range.setStart(focusNode, getSelection().focusOffset);
+  const element = focusNode.nodeType === Node.TEXT_NODE ? focusNode.parentElement : focusNode;
+  const line = range.getClientRects()[0] ?? element.getBoundingClientRect(); // an empty line has no letters to measure
+  const seen = box.getBoundingClientRect();
+  if (line.top < seen.top || line.bottom > seen.bottom) box.scrollTop += line.top - seen.top - box.clientHeight / 2;
 }
 
 /** Goes back to the whole page, with the same lines of the text on the screen. */
-function stopTyping(grow) {
+function stopTyping() {
   const box = textBox();
   const read = box?.scrollTop;
   document.body.classList.remove(TYPING);
   if (!box) return;
-  grow();
   const main = document.querySelector('main');
   const covered = main.getBoundingClientRect().top + document.querySelector('.writing > header').offsetHeight;
   main.scrollTop = read ? main.scrollTop + box.getBoundingClientRect().top - covered + read : 0;
 }
 
-/** Turns the plain view on and off with the keyboard. `grow` makes the text box as high as its text again. */
-export function followKeyboard(grow) {
+/** Turns the plain view on and off with the keyboard. */
+export function followKeyboard() {
   let height;
   const follow = () => {
     const box = textBox();
     if (!box || document.activeElement !== box || !isKeyboardOpen() || !matchMedia(SMALL_SCREEN).matches) {
       height = undefined;
-      if (isTyping()) stopTyping(grow);
+      if (isTyping()) stopTyping();
       return;
     }
     document.body.style.setProperty('--seen-top', `${view.offsetTop}px`);

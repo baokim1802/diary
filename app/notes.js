@@ -33,8 +33,8 @@ function readWeather(title) {
   return { weather: first?.weather ?? null, title: rest };
 }
 
-/** Marks from the export that this app writes in another way. */
-const cleanText = (text) => text.replace(/\r\n/g, '\n').replace(/\u00a0/g, ' ').replace(/\\([<>\\])/g, '$1')
+/** Marks from the export that this app writes in another way. A backup has the marks of this app already. */
+const cleanText = (text) => text.replace(/\u00a0/g, ' ').replace(/\\([<>\\])/g, '$1')
   .replace(/(?<!\*)\*(?=[^\s*])([^*\n]+?)(?<=\S)\*(?!\*)/g, '_$1_').replace(/[ \t]+$/gm, '').trim();
 
 const decode = (name) => { try { return decodeURIComponent(name); } catch { return name; } };
@@ -54,9 +54,9 @@ export async function readFolder(files) {
     const { details, text } = readDetails(await file.text());
     const embeds = [];
     const sizes = [];
-    const body = cleanText(text.replace(EMBED, (all, link, width, address) => { sizes.push(Number(width) || null); embeds.push(decode(link ?? address).split('/').at(-1).trim().normalize('NFC')); return `\n${placeOf(embeds.length - 1)}\n`; }));
+    const body = text.replace(/\r\n/g, '\n').replace(EMBED, (all, link, width, address) => { sizes.push(Number(width) || null); embeds.push(decode(link ?? address).split('/').at(-1).trim().normalize('NFC')); return `\n${placeOf(embeds.length - 1)}\n`; });
     const hasId = Boolean(details[DETAIL.ONENOTE_ID] || details[DETAIL.ID]);
-    found.push({ hasId, page: { ...pageFrom(details, name, folders, path), text: body.replace(/\n{3,}/g, '\n\n') }, embeds, sizes });
+    found.push({ hasId, page: { ...pageFrom(details, name, folders, path), text: (details[DETAIL.ID] ? body.trim() : cleanText(body)).replace(/\n{3,}/g, '\n\n') }, embeds, sizes });
   }
   // Among exported pages, a page without an id is not from the diary, such as the welcome note of the export app.
   const isExport = found.some((one) => one.hasId);

@@ -5,20 +5,21 @@ import { compare, CHANGE, fixDictation } from './fix.js';
 import { isDay, today } from './dates.js';
 import { codeFrom, newPasscodeFields, openDevice, passcodeFrom } from './login.js';
 import { makeCode, showCode } from './lock.js';
+import * as editor from './editor.js';
 import { chooseLook, lookSettings, settingsPart, showScene } from './looks.js';
 import * as map from './map.js';
 import * as pages from './pages.js';
 import { hasPlace, isRough, isSamePlace, spotNear, tidy, withSpot } from './places.js';
-import { CALENDAR, TITLE, VIEW, emptyPage, isSecret, isSound } from './rules.js';
+import { CALENDAR, START_COLOR, TITLE, VIEW, emptyPage, isSecret, isSound } from './rules.js';
 import { setupLink } from './sign-in.js';
 import { HTTP, isOffline } from './supa.js';
 import { ask, closeSheet, esc, field, hideToast, openSheet, plural, toast } from './parts.js';
-import { fromWriting, toWriting } from './text.js';
+import { STYLE, VEIL_LABEL, fromWriting, toWriting } from './text.js';
 import { VIEW as TODO } from './todo-rules.js';
 import * as todos from './todo-ui.js';
 import { eventNames } from './todo-views.js';
-import { followKeyboard, isTyping } from './typing.js';
-import { calendarSwitch, diaryTitle } from './ui.js';
+import { followKeyboard } from './typing.js';
+import { calendarSwitch, chosenStyle, diaryTitle } from './ui.js';
 import * as where from './where.js';
 
 const DRAFT_MS = 400; // how long after the last letter the draft is kept
@@ -28,6 +29,7 @@ const CLOSE_AFTER_MS = 5 * 60_000; // New Year closes by itself when nothing is 
 const LOCK_AFTER_MS = 15 * 60_000; // the whole diary closes after this time and asks for the passcode
 const CHECK_MS = 10_000; // how often the app looks if it is time to close
 const VIEW_KEY = 'diary:view';
+const COLOR_KEY = 'diary:color:'; // with the style after it: the color you chose last on this device
 const CALENDAR_KEY = 'diary:calendar';
 const TODO_NAME = 'diary-todo'; // what the copies of the to-dos on this device are called
 const NAV = [['', 'Home'], ['diary', 'Diary'], ['calendar', 'Calendar'], ['todo', 'To-do'], ['map', 'Map'], ['search', 'Search'], ['words', 'Words']];
@@ -201,7 +203,6 @@ function fitLatest() {
 function refit() {
   offerMore();
   fitLatest();
-  if ($('textarea')) grow();
 }
 
 // ---------- photos ----------
@@ -269,15 +270,15 @@ let sizesSaved = null; // the last save, so a second photo waits for it
 
 // ---------- writing ----------
 
-const editor = () => $('.writing');
+const writingForm = () => $('.writing');
 /** Takes what is in the form into the page that is being written. */
 function readForm() {
-  const values = new FormData(editor());
+  const values = new FormData(writingForm());
   if (isSecret(writing.page)) writing.page.year = Number(values.get('year')) || writing.page.year;
   else Object.assign(writing.page, { weather: values.get('weather'), address: typedAddress() });
   Object.assign(writing.page, {
     date: values.get('date') || null, title: values.get('title').trim(), mood: values.get('mood'),
-    text: fromWriting(values.get('text').normalize('NFC'), writing.page.files).trim(),
+    text: fromWriting(editor.textNow().normalize('NFC'), writing.page.files).trim(),
   });
 }
 const typedAddress = () => $('#f-address').value.normalize('NFC').trim();
@@ -312,7 +313,7 @@ const noteWhere = (text) => { $('#where-note').textContent = text; };
 async function findWhere(isAsked) {
   const { page } = writing;
   const here = await where.locate();
-  if (writing?.page !== page || !editor()) return; // you went on in the meantime
+  if (writing?.page !== page || !writingForm()) return; // you went on in the meantime
   const isUsual = $('#f-title').value.trim() === writing.usual;
   if (isRough(here)) {
     if (isAsked) throw new Error('Your device knows only roughly where you are. Choose the location from the list.');
@@ -341,7 +342,7 @@ async function fillAddress(here, note) {
   const { page } = writing;
   let address = '';
   try { address = await where.addressAt(here); } catch (err) { console.error(err); }
-  if (writing?.page !== page || !editor() || typedAddress()) return; // you went on, or typed it yourself
+  if (writing?.page !== page || !writingForm() || typedAddress()) return; // you went on, or typed it yourself
   if (!address) return noteWhere(`${note} The address could not be found, so type it yourself.`);
   $('#f-address').value = address;
   noteAddress();
@@ -383,31 +384,21 @@ async function startWriting(id, params) {
     if (!writing.page.address) writing.usualAddress ??= data.book().ofPage(writing.page); // so it follows when you change the place
     if (draft) toast('This is the text you did not save yet.');
   }
-  main().innerHTML = pages.write(writing);
+  main().innerHTML = pages.write(writing, Object.fromEntries(Object.keys(START_COLOR).map((style) => [style, chosenColor(style)])));
   if ($('#f-address')) noteAddress(); // a New Year page has no address
-  grow();
+  editor.openEditor($('.writing .text'), toWriting(writing.page.text, writing.page.files), changed);
   if (!id) {
-    $('textarea').focus();
+    editor.focus();
     // A page for another day was not written here. When finding you fails, the last place stays.
     if (!year && writing.page.date === today() && await where.mayLocate()) findWhere(false).catch((err) => console.error(err));
   }
   return true;
 }
 
-/** The text box is as high as its text, so the whole page scrolls and not a small box in it. While you type on a phone, the box fills the screen instead. */
-function grow() {
-  if (isTyping()) return;
-  const box = $('textarea');
-  const at = main().scrollTop;
-  box.style.height = 'auto';
-  box.style.height = `${box.scrollHeight}px`;
-  main().scrollTop = at;
-}
-
 let draftTimer;
 async function keepDraft() {
   clearTimeout(draftTimer);
-  if (!writing || !editor()) return;
+  if (!writing || !writingForm()) return;
   readForm();
   if (isEmpty(writing) && !writing.version) return;
   await data.keepDraft(writing);
@@ -457,12 +448,11 @@ async function save() {
 }
 
 async function fix() {
-  const box = $('textarea');
   if (!data.settings.helperKey) return helperSheet();
-  const part = box.selectionStart < box.selectionEnd ? [box.selectionStart, box.selectionEnd] : [0, box.value.length];
-  const before = box.value.slice(...part);
+  const whole = editor.textNow();
+  const part = editor.hasSelection() ? editor.partsNow() : { before: '', chosen: whole, after: '' };
+  const before = part.chosen;
   if (!before.trim()) throw new Error('There is no text to fix yet.');
-  const whole = box.value;
   const { id } = writing.page;
   const button = $('[data-do=fix]');
   button.disabled = true;
@@ -474,11 +464,29 @@ async function fix() {
   const TAG = { [CHANGE.SAME]: 'span', [CHANGE.GONE]: 'del', [CHANGE.NEW]: 'ins' };
   openSheet('Fix dictation', `<div class="compared">${compare(before, after).map(({ kind, text }) => `<${TAG[kind]}>${esc(text)}</${TAG[kind]}>`).join('')}</div>
     <footer><button class="btn" data-do="close">Keep mine</button><button class="btn primary" data-do="use-fix">Use this</button></footer>`);
-  fixed = { id, whole, text: whole.slice(0, part[0]) + after + whole.slice(part[1]) };
+  fixed = { id, whole, text: part.before + after + part.after };
 }
 let fixed = null; // the corrected text while you look at it
 
-function setText(text) { $('textarea').value = text; grow(); changed(); }
+// ---------- the style of the text ----------
+
+const chosenColor = (style) => localStorage.getItem(COLOR_KEY + style) ?? START_COLOR[style];
+/** Keys that do the same as the style buttons, together with Ctrl or ⌘. */
+const STYLE_KEY = { b: STYLE.BOLD, i: STYLE.ITALIC, u: STYLE.UNDERLINE };
+const STYLE_KEY_SHIFT = { x: STYLE.STRIKE, h: STYLE.HIGHLIGHT, p: STYLE.HIDDEN, m: STYLE.CODE };
+
+const setStyle = (style, options) => editor.setStyle(style, { value: START_COLOR[style] ? chosenColor(style) : true, ...options });
+/** Keeps the color you chose, and gives it to the selected words or to what you type next. */
+function chooseColor(well) {
+  const style = well.dataset.color;
+  localStorage.setItem(COLOR_KEY + style, well.value);
+  well.parentElement.style = chosenStyle(well.value);
+  setStyle(style, { isNew: true });
+}
+/** Shows hidden words, or hides them again. */
+function unveil(el) {
+  if (el.classList.toggle('open')) el.removeAttribute('aria-label'); else el.setAttribute('aria-label', VEIL_LABEL);
+}
 
 // ---------- settings ----------
 
@@ -618,11 +626,9 @@ const actions = {
     readForm();
     const { page } = writing;
     page.files = page.files.filter((file) => file.id !== id); // toWriting leaves out its place in the text
-    $('textarea').value = toWriting(page.text, page.files);
+    editor.setText(toWriting(page.text, page.files));
     $('#strip').innerHTML = pages.strip(page.files);
-    grow();
     showFiles();
-    changed();
   },
   'toggle-list'({ for: id }) { if (where.isOpen(id)) where.closeList(); else where.openList(id); },
   'use-place'({ name }) {
@@ -640,18 +646,20 @@ const actions = {
     const button = $('[data-do=find-me]');
     button.disabled = true;
     noteWhere('Finding you…');
-    try { await findWhere(true); } catch (err) { if (editor()) noteWhere(''); throw err; } finally { button.disabled = false; }
+    try { await findWhere(true); } catch (err) { if (writingForm()) noteWhere(''); throw err; } finally { button.disabled = false; }
   },
+  style({ style }) { setStyle(style); },
+  'add-line': editor.addVine,
   fix,
   'use-fix'() {
     closeSheet();
     if (writing?.page.id !== fixed.id) return;
     writing.beforeFix = fixed.whole;
-    setText(fixed.text);
+    editor.setText(fixed.text);
     $('[data-do=undo-fix]').hidden = false;
   },
   'undo-fix'() {
-    setText(writing.beforeFix);
+    editor.setText(writing.beforeFix);
     $('[data-do=undo-fix]').hidden = true;
   },
   async 'delete-word'({ word }) {
@@ -764,22 +772,20 @@ function problem(err) {
 
 async function addFiles(files) {
   $('#saved').textContent = 'Adding photos…';
-  const box = $('textarea');
   for (const file of files) {
     const added = await data.addFile(file, isSecret(writing.page));
     writing.page.files.push(added);
-    const mark = `[photo ${writing.page.files.length}]`;
-    const at = box.selectionEnd;
-    box.setRangeText(`${at && box.value[at - 1] !== '\n' ? '\n' : ''}${mark}\n`, at, at, 'end');
+    editor.addText(`[photo ${writing.page.files.length}]`);
   }
   $('#strip').innerHTML = pages.strip(writing.page.files);
-  grow();
   showFiles();
   changed();
 }
 
 function listen() {
   document.addEventListener('click', (e) => {
+    const veiled = e.target.closest('.veiled');
+    if (veiled && !(veiled.matches('.open') && e.target.closest('a'))) { e.preventDefault(); return unveil(veiled); } // a hidden link opens only after you see it
     const button = e.target.closest('[data-do]');
     const year = e.target.closest('.year:not([open]) > summary');
     if (year && isVisible($('.reading'))) { e.preventDefault(); return go(pathOf(data.lastRead(data.inYear(year.textContent)))); }
@@ -797,7 +803,14 @@ function listen() {
   document.addEventListener('pointerup', () => { if (sizing) stopSizing(true).catch(problem); });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.combo')) where.closeList(); });
   document.addEventListener('focusin', (e) => { if (!e.target.closest('.combo') || (e.target.matches('.combo input') && !where.isOpen(e.target.id))) where.closeList(); });
-  document.addEventListener('keydown', (e) => { if (e.target.matches('.combo input')) where.press(e); });
+  document.addEventListener('mousedown', (e) => { if (e.target.closest('.styles button')) e.preventDefault(); }); // the cursor and the keyboard stay in the text
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('.combo input')) where.press(e);
+    if (e.target.matches('.veiled') && ['Enter', ' '].includes(e.key)) { e.preventDefault(); unveil(e.target); }
+    if (!e.target.matches('.writing .text') || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const style = (e.shiftKey ? STYLE_KEY_SHIFT : STYLE_KEY)[e.key.toLowerCase()];
+    if (style) { e.preventDefault(); setStyle(style); }
+  });
   document.addEventListener('pointercancel', () => { if (sizing) stopSizing(false).catch(problem); });
   document.addEventListener('submit', async (e) => {
     const name = e.target.dataset.form;
@@ -811,10 +824,9 @@ function listen() {
   document.addEventListener('input', (e) => {
     if (e.target.closest('.ask-for')) { clearTimeout(searchTimer); searchTimer = setTimeout(searchNow, SEARCH_MS); }
     if (e.target.id === 'f-city') map.showCities(e.target.value);
-    if (!e.target.closest('.writing') || e.target.type === 'file') return;
+    if (!e.target.closest('.writing') || e.target.type === 'file' || e.target.dataset.color) return;
     if (e.target.id === 'f-title') { followPlace(); if (!isSecret(writing.page)) where.openList(e.target.id, e.target.value); }
     if (e.target.id === 'f-address') { noteAddress(); where.openList(e.target.id, e.target.value); }
-    if (e.target.matches('textarea')) grow();
     if (e.target.type === 'checkbox') document.getElementsByName(e.target.name).forEach((other) => { if (other !== e.target) other.checked = false; });
     changed();
   });
@@ -822,6 +834,7 @@ function listen() {
     const { target } = e;
     if (target.id === 'add-files') addFiles([...target.files]).catch(problem).finally(() => { target.value = ''; });
     if (target.id === 'import-folder') runImport([...target.files]).catch(problem);
+    if (target.dataset.color) chooseColor(target);
     if (chooseLook(target)) refit();
     if (target.id === 'f-date' && isDay(target.value)) showNotes(target.value);
     if (target.dataset.change) go(`${PLACE.CALENDAR}?month=${$('[data-change=year]').value}-${$('[data-change=month]').value}`);
@@ -833,7 +846,8 @@ function listen() {
   window.addEventListener('hashchange', () => show().catch(problem));
   window.addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
   window.addEventListener('resize', refit);
-  followKeyboard(grow);
+  followKeyboard();
+  editor.followSelection();
   document.fonts.addEventListener('loadingdone', refit); // the letters of another font have another size
   let last = Date.now();
   document.addEventListener('visibilitychange', () => {

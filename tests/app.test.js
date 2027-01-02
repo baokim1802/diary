@@ -10,7 +10,9 @@ import { readName } from '../app/old-names.js';
 import { esc } from '../app/parts.js';
 import { WORLD, aboutAddresses, addressBook, addressesOn, citiesLike, citiesNamed, groupPins, hasPlace, inheritSpot, isRough, placesOf, readAddress, readCities, realFirst, spotNear, toMap, toSpot, withAddress, withSpot } from '../app/places.js';
 import { FILE_TYPE, WEATHER, emptyPage } from '../app/rules.js';
-import { fileMark, find, fromWriting, snippet, toHtml, toWriting } from '../app/text.js';
+import { addBelow, insert, plainOf, readLines, split, toggleStyle, vine, writeLines } from '../app/marks.js';
+import { STYLE, countWords, fileMark, find, fromWriting, snippet, toHtml, toWriting } from '../app/text.js';
+import { SKY, readTime, skyAt } from '../app/times.js';
 import { createZip } from '../app/zip.js';
 
 const LINE = 'Hôm nay trời mưa, đi ăn phở với bạn 🌧️';
@@ -142,6 +144,13 @@ test('a backup can be imported again without a loss', async () => {
   assert.equal(placeFiles(back.text, ['f1', 'f2']), `${page.text}\n${fileMark('f2')}`);
 });
 
+test('a backup keeps the styles and the code as they are', async () => {
+  const text = '=={#ffe08f}vàng== ||ẩn||\n---\n```\n/*x*/ C:\\\\a \\<b\n  hai\n```';
+  const page = { ...emptyPage('2012-02-19'), id: 'aaaaaaaa-1', text };
+  const [{ page: back }] = (await readFolder([file(backupNames(page).path, backupText(page))])).found;
+  assert.equal(back.text, text);
+});
+
 test('a New Year page stays one in a backup, also without a day', async () => {
   for (const date of ['2026-12-31', null]) {
     const page = { ...emptyPage(date), id: 'bbbbbbbb-1', title: 'Chào', text: 'năm mới', mood: 'happy', year: 2027 };
@@ -158,6 +167,108 @@ test('shows text safely and keeps faces', () => {
   assert.ok(html.includes('<b>đậm</b>') && html.includes('<mark>sáng</mark>') && html.includes('<i>nghiêng</i>') && html.includes('^_^ T_T'));
   assert.ok(html.includes('<ul><li>một</li><li>hai</li></ul>') && html.includes('href="https://a.vn/b"'));
   assert.equal(esc(null), '');
+});
+
+test('shows the styles of the text, and a line', () => {
+  const show = (text) => toHtml(text, (id) => `<${id}>`);
+  assert.equal(show('++một++ ~~hai~~ `**ba**`'), '<p><u>một</u> <s>hai</s> <code>**ba**</code></p>');
+  assert.ok(show('=={#ffe08f}vàng== %%{#c8102e}đỏ%%').includes('background: #ffe08f') && show('%%{#c8102e}đỏ%% 100%%').includes('<span class="colored" data-color="#c8102e" style="--color: #c8102e">đỏ</span> 100%%'));
+  assert.ok(!show('%%{#c81"02e}x%%').includes('style='));
+  assert.equal(show('a\n---\nb'), '<p>a</p><hr><p>b</p>');
+  assert.equal(show(`\`\`\`\n<b> **x**\n\n  y${fileMark('f1')}\n\`\`\`\nz`), '<pre><code>&lt;b&gt; **x**\n\n  y</code></pre><div class="photos"><f1></div><p>z</p>');
+  assert.equal(show('```\nkhông đóng'), '<p>```<br>không đóng</p>');
+  assert.equal(show('(___ ___) C++ và C++'), '<p>(___ ___) C++ và C++</p>');
+  assert.ok(show('[https://a.vn](https://a.vn)').split('<a ').length === 2 && show('**https://a.vn**').includes('>https://a.vn</a></b>'));
+});
+
+test('a time at the start of a line is on the sky of its hour', () => {
+  const hourOf = (line) => { const found = readTime(line); return found && `${found.hour}:${found.minute}`; };
+  for (const [line, hour] of [['12:39am: a', '0:39'], ['12pm a', '12:00'], ['9 PM, a', '21:00'], ['11:59 p.m. a', '23:59'], ['1h sáng: a', '1:00'], ['8h30 sáng', '8:30'], ['12h trưa', '12:00'], ['1h trưa', '13:00'], ['3 giờ chiều', '15:00'], ['9h tối', '21:00'], ['12h đêm', '0:00'], ['2h khuya', '2:00'], ['10:15 đêm', '22:15']]) assert.equal(hourOf(line), hour, line);
+  for (const line of ['9:30: a', '9h: a', '13:05pm', '9:75am', '100am', '9amazing', '9am-11:30am: a', '9am to 5pm', 'at 9am']) assert.equal(readTime(line), null, line);
+  assert.deepEqual([0, 4, 5, 8, 9, 16, 17, 20, 21, 23].map(skyAt), [SKY.NIGHT, SKY.NIGHT, SKY.SUNRISE, SKY.SUNRISE, SKY.DAY, SKY.DAY, SKY.SUNSET, SKY.SUNSET, SKY.NIGHT, SKY.NIGHT]);
+
+  const show = (text) => toHtml(text, (id) => `<${id}>`);
+  const late = '<time class="sky sky-night" datetime="00:39">12:39 <span>am</span></time> ';
+  assert.equal(show('12:39am: mưa\n**12:39am:** mưa\n**12:39am: mưa** to'), `<p>${late}mưa<br>${late}mưa<br>${late}<b>mưa</b> to</p>`);
+  assert.equal(show('- 12:39am: _mưa_'), `<ul><li>${late}<i>mưa</i></li></ul>`);
+  assert.equal(show(`${fileMark('f1')}12:39am`), `<div class="photos"><f1></div><p>${late}</p>`);
+  assert.ok(show('12:39am :) vui').endsWith('</time> :) vui</p>'));
+  for (const text of ['||12:39am: a||', '`12:39am`', '```\n12:39am: a\n```', '| 12:39am | a |', 'lúc 12:39am']) assert.ok(!show(text).includes('<time'), text);
+});
+
+test('hidden words are never shown before you press them, also not in previews', () => {
+  const show = (text) => toHtml(text, () => '');
+  assert.ok(show('||bí mật||').includes('class="veiled"') && show('| ||x|| | y |').includes('<td>y</td>'));
+  assert.ok(show('**a ||b** c||').includes('<span>b** c</span></span>'));
+  assert.equal(show('||a|b||').includes('veiled'), false); // a row of a table with empty cells
+  const text = 'hôm nay ||bí mật|| vui';
+  assert.equal(snippet(text), 'hôm nay ••• vui');
+  assert.ok(!snippet(text, 'bí mật').includes('bí') && countWords(text) === 5);
+});
+
+test('the text box gives back the same text', () => {
+  const same = ['', 'a\n\n b ', '- **một** ++hai++\n| a | **b** |', '=={#ffe08f}x== %%{#c8102e}y%% ==z==', '---\n```js\n**a**\n\n  b\n```\nc', '```\nkhông đóng', '[**x**](https://a.vn/_b_) https://a.vn/C++ ^_^ T_T (___ ___)'];
+  for (const text of same) assert.equal(writeLines(readLines(text)), text);
+  assert.ok(toHtml(writeLines(readLines('| a | ||b|| |')), () => '').match(/^<table><tr><td>\s*a\s*<\/td><td>\s*<span class="veiled"[^>]*><span>b<\/span><\/span>\s*<\/td><\/tr><\/table>$/));
+});
+
+/** What the page shows for some pieces, and that the text box reads the same pieces again. */
+function showRuns(...pieces) {
+  const text = writeLines([{ runs: pieces.map(([words, ...styles]) => ({ text: words, styles: Object.fromEntries(styles.map((style) => [style, true])) })) }]);
+  assert.equal(writeLines(readLines(text)), text);
+  return toHtml(text, () => '').replace(/<span class="veiled"[^>]*>/g, '<hidden>');
+}
+test('a style can be on a part of a word, and a space stays outside', () => {
+  assert.equal(showRuns(['hel', STYLE.BOLD], ['lo']), '<p><b>hel</b>lo</p>');
+  assert.equal(showRuns(['a'], ['b', STYLE.ITALIC], ['c']), '<p>a<i>b</i>c</p>');
+  assert.equal(showRuns(['xin '], ['chào ', STYLE.BOLD], ['em']), '<p>xin <b>chào</b> em</p>');
+  assert.equal(showRuns(['a** b', STYLE.BOLD]), '<p><b>a** b</b></p>');
+});
+test('what is hidden stays hidden, also with a | in it or beside it', () => {
+  for (const words of ['a|b', 'a || b', '|', '||x']) assert.equal(showRuns(['c|| '], [words, STYLE.HIDDEN], [' || d']), `<p>c|| <hidden><span>${words}</span></span> || d</p>`);
+});
+
+test('the style buttons', () => {
+  /** [ and ] stand for the selection in the text that you see. */
+  const press = (marked, style, options) => {
+    const spots = [];
+    const lines = readLines(marked).map((line, number) => {
+      let at = 0;
+      return { ...line, runs: line.runs.map((run) => {
+        const text = run.text.replace(/[[\]]/g, (sign, index) => { spots.push({ line: number, at: at + index - spots.filter((spot) => spot.line === number && spot.at >= at).length }); return ''; });
+        at += text.length;
+        return { ...run, text };
+      }) };
+    });
+    return writeLines(toggleStyle(lines, ...spots, style, options).lines);
+  };
+  const same = (list) => list.forEach(([before, style, after, options]) => assert.equal(press(before, style, options), after, before));
+  const red = { value: '#ff0000' };
+  same([
+    ['xin [chào] em', STYLE.BOLD, 'xin **chào** em'], ['xin **[chào]** em', STYLE.BOLD, 'xin chào em'], ['ch[]ào', STYLE.BOLD, '**chào**'], ['**xin [chào] em**', STYLE.BOLD, '**xin** chào **em**'],
+    ['- [a\n- b]', STYLE.BOLD, '- **a**\n- **b**'], ['- **[a**\n- b]', STYLE.BOLD, '- **a**\n- **b**'], ['| [a | b] |', STYLE.BOLD, '| **a** | **b** |'],
+    ['[a\nb]', STYLE.CODE, '```\na\nb\n```'], ['```\n[a]\nb\n```', STYLE.CODE, 'a\nb'], ['```\n[a]\n```', STYLE.BOLD, '```\na\n```'],
+    ['[a]', STYLE.COLOR, '%%{#ff0000}a%%', red], ['%%{#112233}[a]%%', STYLE.COLOR, 'a', red], ['%%{#112233}a [b]%%', STYLE.COLOR, '%%{#112233}a%% %%{#ff0000}b%%', { ...red, isNew: true }],
+  ]);
+  const photo = readLines('a [photo 1] b');
+  assert.equal(writeLines(toggleStyle(photo, { line: 0, at: 0 }, { line: 0, at: 13 }, STYLE.BOLD).lines), '**a** [photo 1] **b**');
+  const next = toggleStyle(readLines('a '), { line: 0, at: 2 }, { line: 0, at: 2 }, STYLE.BOLD); // for what you type next
+  assert.deepEqual([next.start, writeLines(next.lines)], [{ line: 0, at: 3 }, 'a ']);
+  assert.equal(writeLines([{ runs: next.lines[0].runs.map((run) => (run.styles[STYLE.BOLD] ? { ...run, text: `${run.text}b` } : run)) }]), 'a **b**');
+});
+
+test('adding the vine, and pasting', () => {
+  const lines = readLines('một\nhai');
+  const added = addBelow(lines, { line: 0, at: 1 }, [vine()]);
+  assert.deepEqual([writeLines(added.lines), added.start], ['một\n---\nhai', { line: 2, at: 0 }]);
+  assert.equal(writeLines(addBelow(readLines(''), { line: 0, at: 0 }, [vine()]).lines), '---\n');
+  const [start, end] = [{ line: 0, at: 1 }, { line: 1, at: 1 }];
+  assert.deepEqual(Object.values(split(lines, start, end)).map(writeLines), ['m', 'ột\nh', 'ai']);
+  const paste = (text) => { const { lines: all, start: spot } = insert(lines, start, end, readLines(text)); return [writeLines(all), plainOf(all[spot.line]).slice(0, spot.at)]; };
+  assert.deepEqual(paste('X'), ['mXai', 'mX']);
+  assert.deepEqual(paste('**X**\nY'), ['m⁠**X**\nYai', 'Y']);
+  assert.deepEqual(paste('---'), ['m\n---\nai', '']);
+  assert.deepEqual(paste(''), ['mai', 'm']);
 });
 
 test('search with and without accents', () => {
